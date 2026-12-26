@@ -1,5 +1,7 @@
 # S56OA HamLogTools
 
+[![CI](https://github.com/s56oa/HamLogTools/actions/workflows/ci.yml/badge.svg)](https://github.com/s56oa/HamLogTools/actions/workflows/ci.yml) · [Changelog](CHANGELOG.md)
+
 Tools for amateur radio log processing and format conversion.
 
 **[Slovenska različica / Slovenian version ↓](#s56oa-hamlogtools-sl)**

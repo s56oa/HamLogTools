@@ -29,6 +29,15 @@ python3 -m http.server 8080
 # then open http://localhost:8080/edi2adif.html
 ```
 
+All tests: `node --test` from the repo root.
+
+## CI and releases
+
+- `.github/workflows/ci.yml` — tests on every PR and push to `main`; on `main` it then builds with Jekyll (README.md is the home page) and deploys to GitHub Pages. Needs Settings → Pages → Source: GitHub Actions.
+- A PR that changes `vhf-logger/` files must also change `CACHE` in `sw.js` (`vhf-logger-vX.Y`, between releases `vhf-logger-vX.Y.N`); CI fails otherwise.
+- `.github/workflows/release.yml` — pushing tag `vX.Y` publishes a GitHub release with the first section of `CHANGELOG.md`.
+- New version: `## vX.Y — title` on top of `CHANGELOG.md`, the same version in all tools, `sw.js`, `adif2cab` `CREATED-BY` and `adif-qrz-filter.js` help. `release.test.js` (13 tests) checks that they agree.
+
 ---
 
 ## Architecture of edi2adif.html

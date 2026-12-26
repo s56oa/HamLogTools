@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2 # on a pull request HEAD is the merge commit, HEAD^1 the base branch
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+
+      - name: Tests
+        run: node --test
+
+      # The service worker serves the logger cache-first: without a new CACHE name
+      # existing users would never receive the change.
+      - name: Logger changed → CACHE in sw.js must change too
+        if: github.event_name == 'pull_request'
+        run: |
+          if git diff --quiet HEAD^1 HEAD -- vhf-logger ':!vhf-logger/*.test.js'; then
+            echo "Logger files unchanged."; exit 0
+          fi
+          before=$(git show HEAD^1:vhf-logger/sw.js | grep '^const CACHE')
+          after=$(grep '^const CACHE' vhf-logger/sw.js)
+          echo "before: $before"; echo "after:  $after"
+          if [ "$before" = "$after" ]; then
+            echo "::error file=vhf-logger/sw.js::Logger files changed but CACHE did not. Bump it, e.g. v1.18 → v1.18.1."
+            exit 1
+          fi
+
+  # Requires Settings → Pages → Source: GitHub Actions.
+  # Jekyll stays: it renders README.md as the home page.
+  deploy:
+    needs: test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/jekyll-build-pages@v1
+      - uses: actions/upload-pages-artifact@v5
+      - id: deployment
+        uses: actions/deploy-pages@v5
