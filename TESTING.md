@@ -810,7 +810,7 @@ Verifies EDI file parsing for the import feature.
 - Correct QSO count from a 3-record EDI fragment.
 - `YYMMDD` date in QSO records converted to full `YYYYMMDD` (YY ≥ 80 → 19xx, YY < 80 → 20xx).
 - Mode number `1` → `SSB`, `2` → `CW`.
-- Dupe flag `D` at col 13 detected; clean QSOs have `dupe=false`.
+- Dupe flag `D` at col 14 detected; clean QSOs have `dupe=false`.
 - Callsign uppercased; locator normalised to 4-upper + 2-lower mixed case.
 - Header fields (`PBand`, `PCall`) extracted.
 - UTC time parsed correctly from `HHMM`.
