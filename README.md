@@ -177,4 +177,4 @@ Found a mistake? [Open an issue](https://github.com/s56oa/HamLogTools/issues), i
 
 ## Licence
 
-[MIT](LICENSE)
+[MIT](https://github.com/s56oa/HamLogTools/blob/main/LICENSE)

@@ -1,0 +1,9 @@
+# GitHub Pages (Jekyll). Everything not set here keeps the GitHub Pages defaults.
+# The page data is here and not in README.sl.md, because GitHub would show it as a table there.
+defaults:
+  - scope:
+      path: README.sl.md
+    values:
+      lang: sl
+      title: S56OA HamLogTools – spletna orodja za radioamaterske dnevnike
+      description: Brezplačna spletna orodja za radioamaterske dnevnike (EDI, ADIF, Cabrillo)

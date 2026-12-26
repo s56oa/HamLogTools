@@ -48,6 +48,18 @@ describe('documentation', () => {
       if (anchor) assert.ok(anchors(file || f).includes(anchor), `missing anchor: ${link}`);
     }
   });
+  // Pages serves a file without an extension as a download, not as a page
+  for (const f of docs) it(`${f}: relative links lead to files the browser can show`, () => {
+    const files = [...read(f).replace(/```[\s\S]*?```/g, '').matchAll(/\]\(([^)\s]+)\)/g)].map(m => m[1])
+      .filter(l => !/^(https?:|#)/.test(l)).map(l => l.split('#')[0]);
+    assert.deepEqual(files.filter(l => !path.extname(l)), []);
+  });
+  it('the Slovenian page is marked as Slovenian and has its own title', () => {
+    const block = read('_config.yml').split(/^ *- scope:/m).find(b => /path: README\.sl\.md$/m.test(b));
+    assert.ok(block, 'no defaults for README.sl.md in _config.yml');
+    assert.match(block, /^ +lang: sl$/m);
+    assert.match(block, /^ +title: \S/m);
+  });
   for (const f of ['README.md', 'README.sl.md']) it(`${f} links to every tool, and only to existing ones`, () => {
     const linked = [...read(f).matchAll(/https:\/\/s56oa\.github\.io\/HamLogTools\/([\w./-]+)/g)].map(m => m[1]);
     assert.deepEqual([...new Set(linked)].sort(), [...TOOLS].sort());
