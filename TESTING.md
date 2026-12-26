@@ -20,6 +20,7 @@ All tests run in Node.js using the built-in `node:test` runner — no external d
 | `edi-validator.test.js` | `edi-validator.html` | 129 | 24 |
 | `release.test.js` | all / vsa | 13 | 2 |
 | `ui.test.js` | all / vsa | 25 | 7 |
+| `copies.test.js` | all / vsa | 19 | 4 |
 
 The sections below document each test file in detail.
 
@@ -38,6 +39,7 @@ node --test --test-reporter=spec adif2cab.test.js
 node --test --test-reporter=spec edi-validator.test.js
 node --test --test-reporter=spec release.test.js
 node --test --test-reporter=spec ui.test.js
+node --test --test-reporter=spec copies.test.js
 
 node --test   # all / vsi
 ```
@@ -213,6 +215,7 @@ Vsi testi tečejo v Node.js z vgrajenim izvajalcem `node:test` — brez zunanjih
 | `edi-validator.test.js` | `edi-validator.html` | 129 | 24 |
 | `release.test.js` | all / vsa | 13 | 2 |
 | `ui.test.js` | all / vsa | 25 | 7 |
+| `copies.test.js` | all / vsa | 19 | 4 |
 
 Spodnji razdelki dokumentirajo vsako testno datoteko podrobno.
 
@@ -231,6 +234,7 @@ node --test --test-reporter=spec adif2cab.test.js
 node --test --test-reporter=spec edi-validator.test.js
 node --test --test-reporter=spec release.test.js
 node --test --test-reporter=spec ui.test.js
+node --test --test-reporter=spec copies.test.js
 
 node --test   # all / vsi
 ```
@@ -889,6 +893,19 @@ Runs the page scripts against a small fake DOM in which events bubble to the doc
 - **Language** — the validator translates findings that are already shown.
 - **Exported report** — no controls that need a script.
 - **Logger** — no translation keys in the table header; the service worker opens the saved page without signal.
+
+---
+
+## `copies.test.js` — 19 tests · 4 groups
+
+Every tool is a single file, so some functions exist in several of them. A change in only one copy fails here.
+
+- **Identical copies** — `baseCall`, `_FULL_CALL`, `BASELINE_WEIGHT`, `adifValueEnd`, `adifField`, `adifTimestamp`; the list of files is checked too.
+- **Same result, different code** — `htmlEsc`, `csvEsc`, `levenshtein`, `normBand`, `applyBaseline`.
+- **Locators and distances** — logger, `edi2adif` and validator agree on EDI points; `adif-stats` differs by rounding only.
+- **Same file, same QSOs** — ADIF and EDI parsers, both copies of the baseline.
+
+Two tests are marked `todo`: they describe known differences and do not fail the run. Remove the mark when the difference is fixed.
 
 ---
 
@@ -2081,6 +2098,19 @@ Skripte strani tečejo z majhno imitacijo DOM, v kateri se dogodki širijo do do
 - **Jezik** — validator prevede že izpisane ugotovitve.
 - **Izvoženo poročilo** — brez gumbov, ki potrebujejo skripto.
 - **Logger** — v glavi tabele ni ključev prevodov; service worker brez signala odpre shranjeno stran.
+
+---
+
+## `copies.test.js` — 19 testov · 4 skupine
+
+Vsako orodje je ena datoteka, zato so nekatere funkcije v več datotekah. Sprememba samo ene kopije tu pade.
+
+- **Enake kopije** — `baseCall`, `_FULL_CALL`, `BASELINE_WEIGHT`, `adifValueEnd`, `adifField`, `adifTimestamp`; preveri se tudi seznam datotek.
+- **Enak rezultat, drugačna koda** — `htmlEsc`, `csvEsc`, `levenshtein`, `normBand`, `applyBaseline`.
+- **Lokatorji in razdalje** — logger, `edi2adif` in validator se ujemajo v točkah EDI; `adif-stats` se razlikuje samo za zaokroževanje.
+- **Ista datoteka, iste zveze** — razčlenjevalniki ADIF in EDI, obe kopiji baseline.
+
+Dva testa sta označena `todo`: opisujeta znani razliki in ne podreta zagona. Ko je razlika odpravljena, oznako odstrani.
 
 ---
 

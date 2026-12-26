@@ -522,6 +522,9 @@ node --test --test-reporter=spec edi-validator.test.js
 
 # User interface, all tools
 node --test --test-reporter=spec ui.test.js
+
+# Duplicated functions
+node --test --test-reporter=spec copies.test.js
 ```
 
 | Test file | Tests | Groups |
@@ -535,6 +538,7 @@ node --test --test-reporter=spec ui.test.js
 | `adif2cab.test.js` | 294 | 40 (`modeToCAB` ×5, `dfltRST`, `freqToKHz` ×2, `parseADIF` ×3, `extractExchR` ×9, `formatCabDate`, `buildQSOLine` ×5, `htmlEsc`, `cabModeBadge`, `modeBadge`, `CONTESTS` structure, `I18N`) |
 | `edi-validator.test.js` | 129 | 24 (`locToLatLon`, `haversine`, `validate — clean EDI`, `validate — structure`, `validate — non-spec keywords`, `validate — header formats`, `validate — ZRS mandatory fields`, `validate — QSO count`, `validate — QSO field count`, `validate — QSO date`, `validate — QSO time`, `validate — QSO mode`, `validate — QSO dupe flag`, `validate — QSO WWL format`, `validate — QRB deviation`, `validate — line length`, `validate — non-ASCII characters`, `validate — duplicate keywords`, `validate — QSO date day`, `validate — QSO date range`, `validate — QSO RST format`, `validate — SAntH format`, `I18N`) |
 | `ui.test.js` | 25 | 7 (dropped files, very large logs, inline edit, language, exported report, logger without signal) |
+| `copies.test.js` | 19 | 4 (functions that exist in several tools agree) |
 
 See [TESTING.md](TESTING.md) for full test documentation.
 
@@ -1081,6 +1085,9 @@ node --test --test-reporter=spec edi-validator.test.js
 
 # Uporabniški vmesnik, vsa orodja
 node --test --test-reporter=spec ui.test.js
+
+# Podvojene funkcije
+node --test --test-reporter=spec copies.test.js
 ```
 
 | Testna datoteka | Testov | Skupin |
@@ -1094,6 +1101,7 @@ node --test --test-reporter=spec ui.test.js
 | `adif2cab.test.js` | 294 | 40 (`modeToCAB` ×5, `dfltRST`, `freqToKHz` ×2, `parseADIF` ×3, `extractExchR` ×9, `formatCabDate`, `buildQSOLine` ×5, `htmlEsc`, `cabModeBadge`, `modeBadge`, `CONTESTS` struktura, `I18N`) |
 | `edi-validator.test.js` | 129 | 24 (`locToLatLon`, `haversine`, `validate — clean EDI`, `validate — structure`, `validate — non-spec keywords`, `validate — header formats`, `validate — ZRS mandatory fields`, `validate — QSO count`, `validate — QSO field count`, `validate — QSO date`, `validate — QSO time`, `validate — QSO mode`, `validate — QSO dupe flag`, `validate — QSO WWL format`, `validate — QRB deviation`, `validate — line length`, `validate — non-ASCII characters`, `validate — duplicate keywords`, `validate — QSO date day`, `validate — QSO date range`, `validate — QSO RST format`, `validate — SAntH format`, `I18N`) |
 | `ui.test.js` | 25 | 7 (spuščene datoteke, zelo veliki dnevniki, urejanje, jezik, izvoženo poročilo, logger brez signala) |
+| `copies.test.js` | 19 | 4 (ujemanje funkcij, ki so v več orodjih) |
 
 Celotna dokumentacija je v [TESTING.md](TESTING.md).
 

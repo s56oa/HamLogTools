@@ -215,7 +215,7 @@ Skripta agregira vse CSV-je z enako težo ne glede na starost tekmovanja. Sinhro
 ## 7. Medorodna opažanja
 
 **7.1 Podvojena crosscheck logika**
-`baseCall()`, `levenshtein()`, `_histDB`, `applyBaseline()` in `lookupCall()` so skoraj identično implementirani v `edi-crosscheck.html` in `vhf-logger.html`. Popravek v enem orodju je treba ročno prenesti v drugega — potencialni vir razsinhronizacije. Ker ohranimo single-file pristop, ob vsaki spremembi crosscheck logike preverimo obe datoteki.
+`baseCall()`, `levenshtein()`, `_histDB`, `applyBaseline()` in `lookupCall()` so skoraj identično implementirani v `edi-crosscheck.html` in `vhf-logger.html`. Popravek v enem orodju je treba ročno prenesti v drugega — potencialni vir razsinhronizacije. Ker ohranimo single-file pristop, ob vsaki spremembi crosscheck logike preverimo obe datoteki. Ujemanje kopij preverja `copies.test.js`; znani razliki (redkejša imena pasov, `<EOR>` v opombi) sta tam označeni s `todo`.
 
 **7.2 Geo funkcije samo v vhf-logger**
 `locToLatLon`, `haversine`, `calcBearing` obstajajo samo v `vhf-logger.html`. Za predloge A6 (razdalja plausibility) in B1 (razdalja per pas) v edi-crosscheck ter 1.4 (karta lokatorjev) v edi2adif jih je treba portirati. Funkcije so samozadostne (~40 vrstic skupaj) in brez odvisnosti.
@@ -233,6 +233,7 @@ Skripta agregira vse CSV-je z enako težo ne glede na starost tekmovanja. Sinhro
 | `adif2cab.test.js` | 294 | Dobra — Cabrillo logika, izmenjave, i18n |
 | `release.test.js` | 13 | Ujemanje različic, service worker |
 | `ui.test.js` | 25 | Dogodki strani: spuščanje datotek, urejanje, jezik, delo brez signala |
+| `copies.test.js` | 19 | Ujemanje podvojenih funkcij med orodji |
 | `edi-validator.test.js` | 129 | Dobra — spec validacija, per-QSO preverbe, i18n |
 
 Za vsako novo funkcionalnost iz zgornjih predlogov je treba dodati teste pred integracijo.
