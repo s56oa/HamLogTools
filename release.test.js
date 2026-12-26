@@ -1,5 +1,5 @@
 'use strict';
-// Release consistency: one version everywhere, service worker able to install.
+// Release consistency: one version everywhere, service worker able to install, documentation links.
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -33,5 +33,23 @@ describe('logger service worker', () => {
     const files = [...sw.match(/const PRECACHE = \[([^\]]+)\]/)[1].matchAll(/'\.\/([^']+)'/g)].map(m => m[1]);
     assert.ok(files.length > 0);
     assert.deepEqual(files.filter(f => !fs.existsSync(path.join(__dirname, 'vhf-logger', f))), []);
+  });
+});
+
+describe('documentation', () => {
+  const docs = ['README.md', 'README.sl.md', 'TESTING.md', 'Improvements.md', 'CHANGELOG.md', 'CLAUDE.md'];
+  // Anchors as GitHub makes them
+  const anchors = f => [...read(f).matchAll(/^#+ (.+)$/gm)].map(m => m[1].toLowerCase().replace(/[^\p{L}\p{N} _-]/gu, '').replace(/ /g, '-'));
+  for (const f of docs) it(`${f}: relative links and anchors exist`, () => {
+    for (const [, link] of read(f).replace(/```[\s\S]*?```/g, '').matchAll(/\]\(([^)\s]+)\)/g)) {
+      if (/^https?:/.test(link)) continue;
+      const [file, anchor] = link.split('#');
+      assert.ok(!file || fs.existsSync(path.join(__dirname, file)), `missing file: ${link}`);
+      if (anchor) assert.ok(anchors(file || f).includes(anchor), `missing anchor: ${link}`);
+    }
+  });
+  for (const f of ['README.md', 'README.sl.md']) it(`${f} links to every tool, and only to existing ones`, () => {
+    const linked = [...read(f).matchAll(/https:\/\/s56oa\.github\.io\/HamLogTools\/([\w./-]+)/g)].map(m => m[1]);
+    assert.deepEqual([...new Set(linked)].sort(), [...TOOLS].sort());
   });
 });
