@@ -329,6 +329,7 @@ td.editing{background:rgba(77,157,224,.1)!important;outline:1px solid var(--acce
             <option value="RTTY">RTTY</option>
             <option value="MIXED">MIXED</option>
             <option value="DIGI">DIGI</option>
+            <option value="FM">FM</option>
           </select>
         </div>
 
@@ -652,26 +653,27 @@ function locatorOf(...vals){
 }
 const joinExch = (...parts) => parts.filter(Boolean).join(' ');
 
-// CQ WW: what was received (SRX*) beats CQZ/CQZONE, which loggers often fill from a country file.
-// The rest of the text stays (RTTY: zone + state). Not a zone 1–40, e.g. a serial → look further.
-function cqZoneExch(fields){
-  const vals = [fields.SRX_STRING, fields.SRX, fields.CQZ, fields.CQZONE].map(v => String(v||'').trim());
-  for(const v of vals){
-    const x = v.replace(/^[45][1-9]9?\s+(?=\d)/, '');   // leading RST; 41 and up is never a zone
-    const m = /^(\d{1,2})(?!\d)/.exec(x);
-    if(m && +m[1] >= 1 && +m[1] <= 40) return x;
-  }
-  return vals.find(Boolean) || '';
+// What was received (SRX*) beats fields that loggers often fill from a country file or callbook.
+// `ok` tells whether a received text can be this contest's exchange; if not (e.g. a serial
+// number), use the `fallback` tags, and only then whatever was received.
+function receivedExch(fields, ok, ...fallback){
+  const val = tag => String(fields[tag]||'').trim();
+  const rcvd = ['SRX_STRING','SRX'].map(tag => val(tag).replace(/^([45][1-9]9?|5NN)\s+(?=\S)/i, '')); // drop leading RST
+  return rcvd.find(v => v && ok(v)) || fallback.map(val).find(Boolean) || rcvd.find(Boolean) || '';
 }
+const startsWithZone = max => v => { const m = /^(\d+)(?!\w)/.exec(v); return !!m && +m[1] >= 1 && +m[1] <= max; };
+const hasLetter = v => /[A-Z]/i.test(v);
+const isCqZone  = startsWithZone(40);  // RTTY: zone + state, kept whole
+const isItuZone = startsWithZone(90);
 
 function extractExchR(fields, contestId){
   switch(contestId){
     case 'CQ-WW-SSB': case 'CQ-WW-CW': case 'CQ-WW-RTTY':
-      return cqZoneExch(fields);
+      return receivedExch(fields, isCqZone, 'CQZ', 'CQZONE');
     case 'IARU-HF':
-      return (fields.ITUZ || fields.SRX_STRING || fields.SRX || '').trim();
+      return receivedExch(fields, v => isItuZone(v) || hasLetter(v), 'ITUZ');   // zone, or society of an HQ station
     case 'ARRL-DX':
-      return (fields.STATE || fields.SRX_STRING || fields.SRX || '').trim();
+      return receivedExch(fields, hasLetter, 'STATE');   // a bare number is power (W/VE side) or a serial
     case 'IARU-VHF':
       return joinExch(serialOf(fields.SRX, fields.SRX_STRING),
                       locatorOf(fields.GRIDSQUARE, fields.SRX_STRING, fields.SRX));

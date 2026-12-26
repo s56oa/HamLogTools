@@ -397,8 +397,8 @@ describe('extractExchR — IARU-HF', () => {
   it('HQ abbreviation via SRX_STRING fallback', () =>
     assert.equal(extractExchR({ SRX_STRING:'DARC' }, 'IARU-HF'), 'DARC'));
 
-  it('ITUZ takes priority over SRX_STRING', () =>
-    assert.equal(extractExchR({ ITUZ:'28', SRX_STRING:'DARC' }, 'IARU-HF'), '28'));
+  it('HQ station: received society wins over ITUZ', () =>
+    assert.equal(extractExchR({ ITUZ:'28', SRX_STRING:'DARC' }, 'IARU-HF'), 'DARC'));
 
   it('SRX fallback', () =>
     assert.equal(extractExchR({ SRX:'28' }, 'IARU-HF'), '28'));
@@ -418,8 +418,8 @@ describe('extractExchR — ARRL-DX', () => {
   it('STATE with whitespace → trimmed', () =>
     assert.equal(extractExchR({ STATE:' CT ' }, 'ARRL-DX'), 'CT'));
 
-  it('STATE takes priority over SRX_STRING', () =>
-    assert.equal(extractExchR({ STATE:'CT', SRX_STRING:'MA' }, 'ARRL-DX'), 'CT'));
+  it('received state wins over STATE', () =>
+    assert.equal(extractExchR({ STATE:'CT', SRX_STRING:'MA' }, 'ARRL-DX'), 'MA'));
 
   it('SRX_STRING fallback', () =>
     assert.equal(extractExchR({ SRX_STRING:'CT' }, 'ARRL-DX'), 'CT'));
@@ -1047,12 +1047,27 @@ describe('Cabrillo header — values allowed by the v3 specification', () => {
   it('CATEGORY-BAND offers every single band', () =>
     assert.deepEqual(opts('hfCatBand'), ['ALL','160M','80M','40M','20M','15M','10M','6M','4M','2M','222','432','902','1.2G','2.3G','3.4G',
       '5.7G','10G','24G','47G','75G','122G','134G','241G','Light']));
-  it('CATEGORY-MODE has only valid values, digital is DIGI', () => {
-    assert.deepEqual(opts('hfCatMode').filter(m => !['CW','DIGI','FM','RTTY','SSB','MIXED'].includes(m)), []);
-    assert.ok(opts('hfCatMode').includes('DIGI'));
+  it('CATEGORY-MODE offers exactly the allowed values', () => {
+    assert.deepEqual(opts('hfCatMode').sort(), ['CW','DIGI','FM','MIXED','RTTY','SSB']);
   });
   it('chosen values reach the file', () => {
     const A = openApp(); A.load(rec('DL1ABC','1200')); A.el('hfCatBand').value = '10G'; A.el('hfCatMode').value = 'DIGI';
     const txt = A.text(); assert.match(txt, /^CATEGORY-BAND: 10G$/m); assert.match(txt, /^CATEGORY-MODE: DIGI$/m);
   });
+});
+
+describe('IARU HF and ARRL DX — received exchange before callbook data', () => {
+  const H = f => extractExchR(f, 'IARU-HF'), A = f => extractExchR(f, 'ARRL-DX');
+  it('IARU HF: received zone wins over ITUZ', () => { assert.equal(H({ SRX:'29', ITUZ:'28' }), '29'); assert.equal(H({ SRX_STRING:'8', ITUZ:'6' }), '8'); });
+  it('IARU HF: HQ, officials and regions', () => { for(const x of ['DARC','AC','R1','ZRS']) assert.equal(H({ SRX_STRING:x, ITUZ:'28' }), x); });
+  it('IARU HF: leading RST is dropped', () => { assert.equal(H({ SRX_STRING:'599 28' }), '28'); assert.equal(H({ SRX_STRING:'5NN DARC' }), 'DARC'); });
+  it('IARU HF: zone 59 alone is a zone', () => assert.equal(H({ SRX_STRING:'59', ITUZ:'28' }), '59'));
+  it('IARU HF: limits 1 and 90, a serial falls through to ITUZ', () => {
+    assert.equal(H({ SRX:'90', ITUZ:'28' }), '90');
+    for(const x of ['0','91','123']) assert.equal(H({ SRX:x, ITUZ:'28' }), '28');
+  });
+  it('ARRL DX: RST before the state is dropped', () => assert.equal(A({ SRX_STRING:'599 MA', STATE:'CT' }), 'MA'));
+  it('ARRL DX: serial in SRX does not replace STATE', () => assert.equal(A({ SRX:'123', STATE:'CT' }), 'CT'));
+  it('ARRL DX: W/VE side receives power', () => { assert.equal(A({ SRX_STRING:'100' }), '100'); assert.equal(A({ SRX_STRING:'KW' }), 'KW'); });
+  it('SRX_STRING without a usable value, SRX with it', () => assert.equal(H({ SRX_STRING:'123', SRX:'28', ITUZ:'6' }), '28'));
 });

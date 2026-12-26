@@ -16,7 +16,7 @@ All tests run in Node.js using the built-in `node:test` runner — no external d
 | `adif-qrz-filter.test.js` | `adif-qrz-filter.js` | 48 | 4 |
 | `vhf-logger/vhf-logger.test.js` | `vhf-logger/vhf-logger.html` | 333 | 34 |
 | `adif-stats.test.js` | `adif-stats.html` | 183 | 28 |
-| `adif2cab.test.js` | `adif2cab.html` | 285 | 39 |
+| `adif2cab.test.js` | `adif2cab.html` | 294 | 40 |
 | `edi-validator.test.js` | `edi-validator.html` | 129 | 24 |
 | `release.test.js` | all / vsa | 13 | 2 |
 
@@ -207,7 +207,7 @@ Vsi testi tečejo v Node.js z vgrajenim izvajalcem `node:test` — brez zunanjih
 | `adif-qrz-filter.test.js` | `adif-qrz-filter.js` | 48 | 4 |
 | `vhf-logger/vhf-logger.test.js` | `vhf-logger/vhf-logger.html` | 333 | 34 |
 | `adif-stats.test.js` | `adif-stats.html` | 183 | 28 |
-| `adif2cab.test.js` | `adif2cab.html` | 285 | 39 |
+| `adif2cab.test.js` | `adif2cab.html` | 294 | 40 |
 | `edi-validator.test.js` | `edi-validator.html` | 129 | 24 |
 | `release.test.js` | all / vsa | 13 | 2 |
 
@@ -1105,7 +1105,7 @@ Tests the four pure grid-map color helper functions exposed by `adif-stats.html`
 
 ---
 
-## `adif2cab.test.js` — 285 tests · 39 groups
+## `adif2cab.test.js` — 294 tests · 40 groups
 
 Covers the pure logic of `adif2cab.html`: Cabrillo mode mapping, RST defaults, frequency conversion, ADIF parsing, exchange extraction per contest, QSO line formatting, XSS escaping, badge helpers, CONTESTS array structure, and i18n key completeness.
 
@@ -1209,12 +1209,12 @@ Cabrillo v3 spec defines `RY` for RTTY (not the `DG` catch-all).
 
 - `ITUZ` returned when present; whitespace trimmed.
 - `SRX_STRING` fallback accepts HQ abbreviations (e.g. `DARC`).
-- `ITUZ` takes priority over `SRX_STRING`; `SRX` is the tertiary fallback.
+- Order: `SRX_STRING` → `SRX` (zone 1–90 or a text such as `DARC`) → `ITUZ`.
 
 #### 15 · `extractExchR — ARRL-DX` (6 tests)
 
 - `STATE` returned when present; whitespace trimmed.
-- `STATE` takes priority over `SRX_STRING`; `SRX` tertiary fallback.
+- Order: `SRX_STRING` → `SRX` (text with a letter) → `STATE` → bare number (power).
 
 #### 16 · `extractExchR — GENERIC` (5 tests)
 
@@ -2270,7 +2270,7 @@ Testira štiri čiste barvne pomočnike grid mape razkrije `adif-stats.html`.
 
 ---
 
-## `adif2cab.test.js` — 285 testov · 39 skupin
+## `adif2cab.test.js` — 294 testov · 40 skupin
 
 Pokriva čisto logiko `adif2cab.html`: preslikavo načinov Cabrillo, privzete RST, pretvorbo frekvence, razčlenjevanje ADIF, ekstrakcijo izmenjave per tekmovanje, formatiranje vrstic QSO, XSS ubežanje, pomočnike za značke, strukturo polja CONTESTS in celovitost i18n ključev.
 
@@ -2363,11 +2363,11 @@ Cabrillo v3 specifikacija določa `RY` za RTTY (ne splošnega `DG`).
 #### 14 · `extractExchR — IARU-HF` (6 testov)
 
 - `ITUZ` vrnjen ko je prisoten; beli prostor obrezan.
-- `SRX_STRING` rezerva sprejme kratice HQ (npr. `DARC`). Vrstni red: `ITUZ` → `SRX_STRING` → `SRX`.
+- `SRX_STRING` rezerva sprejme kratice HQ (npr. `DARC`). Vrstni red: `SRX_STRING` → `SRX` (cona 1–90 ali besedilo) → `ITUZ`.
 
 #### 15 · `extractExchR — ARRL-DX` (6 testov)
 
-- `STATE` vrnjen ko je prisoten; beli prostor obrezan. Vrstni red: `STATE` → `SRX_STRING` → `SRX`.
+- `STATE` vrnjen ko je prisoten; beli prostor obrezan. Vrstni red: `SRX_STRING` → `SRX` (besedilo s črko) → `STATE` → samo število (moč).
 
 #### 16 · `extractExchR — GENERIC` (5 testov)
 

@@ -11,7 +11,8 @@ Prvi razdelek je besedilo naslednje oziroma zadnje izdaje. Starejše različice:
 - **Frekvence od 50 MHz naprej** so zapisane z oznako pasu (`144`, `432`, `1.2G`, `10G`), ne v kHz.
 - **IARU VHF:** izmenjava vsebuje zaporedno številko in lokator; če kateri manjka, orodje opozori.
 - **CQ WW:** dejansko sprejeta cona ima prednost pred cono, ki jo je program vpisal iz baze držav; podprto je tudi standardno polje `CQZ`.
-- **Glava:** dodani pasovi od 5,7 GHz naprej, digitalni način je po specifikaciji `DIGI`.
+- **Glava:** dodani pasovi od 5,7 GHz naprej, digitalni način je po specifikaciji `DIGI`, dodan je `FM`.
+- **IARU HF in ARRL DX:** dejansko sprejeta izmenjava ima prednost pred podatki iz baze, zato postaje HQ dobijo kratico društva (npr. `DARC`) namesto cone.
 
 ## v1.18 — Pravilno točkovanje in varnejši logger
 
