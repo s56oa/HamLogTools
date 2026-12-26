@@ -176,11 +176,8 @@ describe('haversine', () => {
   it('same point → 0 km', () => {
     assert.equal(haversine(46, 14, 46, 14), 0);
   });
-  it('returns integer', () => {
-    const a = locToLatLon('JN65VP');
-    const b = locToLatLon('JN87OX');
-    const d = haversine(a.lat, a.lon, b.lat, b.lon);
-    assert.equal(d, Math.round(d));
+  it('one degree of latitude = 111.2 km (IARU R1)', () => {
+    assert.ok(Math.abs(haversine(45, 14, 46, 14) - 111.2) < 1e-9);
   });
   it('symmetric', () => {
     const a = locToLatLon('JN65VP');
@@ -1382,5 +1379,206 @@ describe('I18N', () => {
   });
   it('sl and en have same number of keys', () => {
     assert.equal(Object.keys(S.sl).length, Object.keys(S.en).length);
+  });
+});
+
+describe('baseCall — prefix containing a digit', () => {
+  for(const [call, want] of [
+    ['9A/S51DI','9A/S51DI'], ['9A/S51BW/P','9A/S51BW'], ['S5/HA7MB','S5/HA7MB'], ['E7/9A7RR','E7/9A7RR'],
+    ['HB0/DL1ABC','HB0/DL1ABC'], ['IS0/DL1ABC/M','IS0/DL1ABC'], ['4O/S56OA','4O/S56OA'],
+    ['OE/S56OA/P','OE/S56OA'], ['S56OA/9A','S56OA'], ['W1AW/KH6','W1AW'], ['9A1AA/P','9A1AA'],
+    ['2E0ABC/P','2E0ABC'], ['3DA0XX/P','3DA0XX'], ['TM100A/P','TM100A'], ['S50/P','S50'],
+  ]) it(`${call} → ${want}`, () => assert.equal(baseCall(call), want));
+});
+
+describe('normBand — accepts every PBand the logger itself exports', () => {
+  it('BAND_OPTS edi → band', () => {
+    const bad = vm.runInContext(`BAND_OPTS.filter(o=>normBand(o.edi)!==o.band).map(o=>o.edi).join()`, ctx);
+    assert.equal(bad, '');
+  });
+  for(const b of ['430 MHz','433 MHz','435 MHz'])
+    it(`${b} → 70cm`, () => assert.equal(normBand(b), '70cm'));
+});
+
+describe('qsoGeo — IARU R1 points', () => {
+  const exact = (x, y) => { const a=locToLatLon(x), b=locToLatLon(y); return haversine(a.lat,a.lon,b.lat,b.lon); };
+  it('truncates and adds 1', () => {
+    for(const w of ['JN75AA','JN74AA','IO91WM','JN58TD','JN65AS'])
+      assert.equal(ctx.qsoGeo('JN65AR', w).qrb, Math.floor(exact('JN65AR', w)) + 1);
+  });
+  it('same locator → 1 point', () => assert.equal(ctx.qsoGeo('JN65AR','JN65ar').qrb, 1));
+  it('null without full locators', () => {
+    assert.equal(ctx.qsoGeo('JN65AR','JN75'), null);
+    assert.equal(ctx.qsoGeo('JN65AR',''), null);
+  });
+});
+
+// ═════════════════════════════════════════════════════════════════════════════
+//  Storage, several tabs, own locator change — each "tab" is a separate vm context
+//  sharing one localStorage.
+// ═════════════════════════════════════════════════════════════════════════════
+
+function makeStore(init = {}) {
+  const d = {...init};
+  return { d, full:false,
+    getItem(k){ return k in d ? d[k] : null; },
+    setItem(k, v){ if(this.full) throw new Error('QuotaExceededError'); d[k] = String(v); },
+    removeItem(k){ delete d[k]; } };
+}
+function openTab(store) {
+  const els = {};
+  const mk = () => ({ style:{}, dataset:{}, value:'', textContent:'', innerHTML:'', className:'', focus(){}, appendChild(){},
+    addEventListener(){}, querySelector:()=>null, querySelectorAll:()=>[], scrollIntoView(){},
+    classList:{ add(){}, remove(){}, toggle(){}, contains:()=>false } });
+  const c = vm.createContext({ console, TextEncoder, Uint8Array, Uint32Array, localStorage:store, confirm:()=>true,
+    setTimeout:()=>0, clearTimeout(){}, setInterval:()=>0, clearInterval(){}, fetch:async()=>({ok:false}),
+    document:{ getElementById:id=>els[id]??=mk(), documentElement:{getAttribute:()=>'',setAttribute(){}},
+      querySelector:()=>null, querySelectorAll:()=>[], createElement:mk, addEventListener(){} } });
+  vm.runInContext(jsSrc, c);
+  const run = s => vm.runInContext(s, c);
+  return { run, els,
+    log(call, wwl='JN76AA'){
+      els.inCall ??= mk(); els.inWwl ??= mk(); els.inNrR ??= mk(); els.inMode ??= mk(); els.inRstS ??= mk(); els.inRstR ??= mk();
+      els.inCall.value=call; els.inWwl.value=wwl; els.inNrR.value='1'; els.inMode.value='SSB'; run('logQso()');
+    },
+    calls: () => run(`_current.qsos.map(q=>q.nrS+':'+q.call).join()`),
+    event: () => run(`onForeignStore({key:STORE,newValue:localStorage.getItem(STORE)})`) };
+}
+const KEY = 'vhf-logger-v1', RESCUE = 'vhf-logger-v1-rescue';
+const sess = (id='a', qsos=[]) => ({ id, contest:'T', myCall:'S56OA', myLoc:'JN65AR', created:1, modified:1, activeBand:'2m',
+  bands:[{band:'2m',freq:'144.3',power:100},{band:'70cm',freq:'432.2',power:50}], qsos });
+const qso = (id, call, wwl, extra={}) => ({ _id:id, band:'2m', mode:'SSB', call, wwl, rstS:'59', rstR:'59', nrS:1, nrR:1,
+  utcDate:'20260905', utcTime:'1400', qrb:100, brg:10, dupe:false, xFlags:[], ...extra });
+const stored = store => JSON.parse(store.d[KEY]);
+
+describe('two tabs on one storage', () => {
+  const two = () => {
+    const store = makeStore({ [KEY]: JSON.stringify([sess()]) });
+    const A = openTab(store), B = openTab(store);
+    A.run(`resumeSession('a')`); B.run(`resumeSession('a')`);
+    return { store, A, B };
+  };
+  it('stale tab pressing Pause does not erase newer QSOs', () => {
+    const { store, A, B } = two();
+    A.log('DL1ABC'); A.log('OE5XYZ'); B.run('pauseSession()');
+    assert.equal(stored(store)[0].qsos.length, 2);
+  });
+  it('both tabs log → all QSOs kept, serials continue without a storage event', () => {
+    const { store, A, B } = two();
+    A.log('DL1ABC'); B.log('OE5XYZ'); A.log('9A1AA');
+    assert.deepEqual(stored(store)[0].qsos.map(q => `${q.nrS}:${q.call}`), ['1:DL1ABC','2:OE5XYZ','3:9A1AA']);
+  });
+  it('delete in one tab survives a save in the other', () => {
+    const { store, A, B } = two();
+    A.log('DL1ABC'); A.log('OE5XYZ'); B.event();
+    A.run(`deleteQso(_current.qsos[0]._id)`); B.log('9A1AA');
+    assert.deepEqual(stored(store)[0].qsos.map(q => q.call), ['OE5XYZ','9A1AA']);
+  });
+  it('edits of different QSOs in both tabs are kept', () => {
+    const { store, A, B } = two();
+    A.log('DL1ABC'); A.log('OE5XYZ'); B.event();
+    A.run(`_current.qsos[0].call='DL1ABD';syncCurrent()`); B.run(`_current.qsos[1].call='OE5XYY';syncCurrent()`);
+    assert.deepEqual(stored(store)[0].qsos.map(q => q.call), ['DL1ABD','OE5XYY']);
+  });
+  it('dupes are recalculated after a merge', () => {
+    const { store, A, B } = two();
+    A.run(`_current.qsos.push(${JSON.stringify(qso('x1','DL1ABC','JN58AA'))});syncCurrent()`);
+    B.run(`_current.qsos.push(${JSON.stringify(qso('x2','DL1ABC/P','JN58AA'))});syncCurrent()`);
+    assert.deepEqual(stored(store)[0].qsos.map(q => q.dupe), [false, true]);
+  });
+  it('storage event refreshes the log but keeps this tab\'s band', () => {
+    const { A, B } = two();
+    A.run(`switchBand('70cm')`); A.log('DL1ABC'); B.event();
+    assert.equal(B.calls(), '1:DL1ABC');
+    assert.equal(B.run('_current.activeBand'), '2m');
+  });
+  it('a new log in one tab and in the other are both kept', () => {
+    const { store, A, B } = two();
+    A.run(`_sessions.push(${JSON.stringify(sess('b'))});saveSessions()`);
+    B.run(`_sessions.push(${JSON.stringify(sess('c'))});saveSessions()`);
+    assert.deepEqual(stored(store).map(s => s.id).sort(), ['a','b','c']);
+  });
+  it('log deleted in one tab stays deleted, the other returns home', () => {
+    const { store, A, B } = two();
+    A.run(`showHome();deleteSession('a')`); B.event();
+    assert.equal(stored(store).length, 0);
+    assert.equal(B.run('_current'), null);
+  });
+  it('cleared storage does not erase the open log', () => {
+    const { store, A } = two();
+    A.log('DL1ABC'); store.removeItem(KEY); A.log('OE5XYZ');
+    assert.equal(stored(store)[0].qsos.length, 2);
+  });
+});
+
+describe('damaged storage', () => {
+  it('unreadable JSON is set aside before anything is written', () => {
+    const raw = '[{"id":"a","myCall":"S56';
+    const store = makeStore({ [KEY]: raw });
+    const T = openTab(store);
+    T.run('saveSessions()');
+    assert.equal(store.d[RESCUE], raw);
+    assert.equal(T.els.rescueBox.style.display, '');
+  });
+  it('one bad session: the good one loads, the original record is kept', () => {
+    const raw = JSON.stringify([sess(), { id:'b' }]);
+    const store = makeStore({ [KEY]: raw });
+    const T = openTab(store);
+    assert.equal(T.run('_sessions.length'), 1);
+    assert.equal(store.d[RESCUE], raw);
+  });
+  it('no room to set it aside → saving is refused, original untouched', () => {
+    const store = makeStore({ [KEY]: '[broken' });
+    store.full = true;
+    const T = openTab(store);
+    store.full = false;
+    T.run(`_sessions.push(${JSON.stringify(sess())});saveSessions()`);
+    assert.equal(store.d[KEY], '[broken');
+    T.run('dismissRescue()'); // user confirms → saving works again
+    assert.equal(stored(store).length, 1);
+  });
+  it('healthy storage shows no notice', () => {
+    const store = makeStore({ [KEY]: JSON.stringify([sess()]) });
+    const T = openTab(store);
+    assert.equal(T.els.rescueBox.style.display, 'none');
+    assert.equal(RESCUE in store.d, false);
+  });
+});
+
+describe('own locator change and old logs', () => {
+  it('changing own locator recalculates km and azimuth', () => {
+    const s = sess('a', [qso('q1','DL1ABC','JN58aa'), qso('q2','OE5XYZ','JN78')]);
+    const store = makeStore({ [KEY]: JSON.stringify([s]) });
+    const T = openTab(store);
+    T.run(`resumeSession('a');_editingExisting=true;
+      collectSetup=()=>({..._current,myLoc:'JN76XX'});startSession()`);
+    const [a, b] = stored(store)[0].qsos;
+    assert.equal(a.qrb, ctx.qsoGeo('JN76XX','JN58AA').qrb);
+    assert.equal(a.brg, ctx.qsoGeo('JN76XX','JN58AA').brg);
+    assert.equal(b.qrb, 0, 'no full locator → old distance must not survive');
+  });
+  it('unchanged locator keeps an imported distance of a 4-char locator', () => {
+    const store = makeStore({ [KEY]: JSON.stringify([sess('a', [qso('q2','OE5XYZ','JN78')])]) });
+    const T = openTab(store);
+    T.run(`resumeSession('a');_editingExisting=true;collectSetup=()=>({..._current,club:'X'});startSession()`);
+    assert.equal(stored(store)[0].qsos[0].qrb, 100);
+  });
+  it('log saved by an older version gets correct dupes and points on load', () => {
+    const s = sess('a', [qso('q1','9A/S51DI','JN75aa'), qso('q2','9A/S57KM','JN74aa',{dupe:true})]);
+    const T = openTab(makeStore({ [KEY]: JSON.stringify([s]) }));
+    assert.equal(T.run(`_sessions[0].qsos.map(q=>q.dupe).join()`), 'false,false');
+    assert.equal(T.run(`_sessions[0].qsos[0].qrb`), ctx.qsoGeo('JN65AR','JN75AA').qrb);
+  });
+  it('own EDI export imports back on every band', () => {
+    const T = openTab(makeStore());
+    T.run(`function _cfg(b){ return {id:'a',contest:'T',myCall:'S56OA',myLoc:'JN65AR',activeBand:b,bands:[{band:b}],qsos:[]}; }`);
+    const bad = T.run(`BAND_OPTS.filter(o=>{
+      const q={_id:'q',band:o.band,mode:'SSB',call:'DL1ABC',wwl:'JN58aa',rstS:'59',rstR:'59',nrS:1,nrR:1,utcDate:'20260905',utcTime:'1400',qrb:1,dupe:false};
+      const src={..._cfg(o.band),qsos:[q]};
+      _current=_cfg(o.band); _sessions=[_current];
+      importEdi(buildEdi(src,o.band));
+      return _current.qsos.length!==1;
+    }).map(o=>o.band).join()`);
+    assert.equal(bad, '');
   });
 });

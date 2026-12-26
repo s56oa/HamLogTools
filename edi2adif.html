@@ -341,7 +341,7 @@ const BAND_MAP = [
   [/50\s*MHz|^6m$/i,                                      '6m',      50.2    ],
   [/70\s*MHz|^4m$/i,                                      '4m',      70.2    ],
   [/144|145|^2m$/i,                                       '2m',      144.3   ],
-  [/432|430|^70\s*cm$/i,                                  '70cm',    432.2   ],
+  [/(^|[^\d.,])43\d(\D|$)|^70\s*cm$/i,                                '70cm',    432.2   ],
   [/1[,.]2[0-9]*\s*GHz|1[,.]3[0-9]*\s*GHz|1296|^23\s*cm$/i, '23cm', 1296.1 ],
   [/2[,.]3[0-9]*\s*GHz|2320|^13\s*cm$/i,                 '13cm',    2320.1  ],
   [/3[,.]4[0-9]*\s*GHz|3400|^9\s*cm$/i,                  '9cm',     3400.1  ],
@@ -391,7 +391,7 @@ function parseEDI(text, filename){
       // Maidenhead convention: field designator uppercase, subsquare lowercase (JN65ar)
       const wwl=wwlRaw.length===6?wwlRaw.slice(0,4)+wwlRaw.slice(4).toLowerCase():wwlRaw;
       const dist=parseInt(p[10])||0;
-      const dupeFlag=(p[13]||'').trim().toUpperCase()==='D';
+      const dupeFlag=(p[14]||'').trim().toUpperCase()==='D'; // spec: 15th field (col 14); col 13 = New-DXCC
 
       // Date: YYMMDD → YYYYMMDD
       let yy=parseInt(dateRaw.substring(0,2));
@@ -411,7 +411,7 @@ function parseEDI(text, filename){
       qsos.push({
         call, mode, rstS, rstR, stx, srx, exch,
         wwl: locValid?wwl:'',
-        dist, dupe:dupeFlag,
+        dist, dupe:dupeFlag, ediDupe:dupeFlag,
         date:`${yyyy}${mm}${dd}`,
         time:`${hh}${mi}`,
         dateDisp:`${dd}.${mm}.${yyyy}`,
@@ -823,7 +823,7 @@ function updateKeys(q){
 }
 
 function recomputeDupes(){
-  _all.forEach(q=>q.dupe=false);
+  _all.forEach(q=>q.dupe=!!q.ediDupe); // keep the flag declared in the EDI file
   const seen=new Set();
   _all.forEach(q=>{
     if(seen.has(q._bandKey)) q.dupe=true;

@@ -77,7 +77,7 @@ const { normBand, parseEDI, adifField, csvEsc, t, setLang, modeBadge } = ctx;
 //   [0] S57Q  – SSB, valid locator JN76EF, not dupe
 //   [1] S56M  – CW,  valid locator JN86AO, not dupe
 //   [2] S58Z  – FM,  invalid locator JN75 (4 chars) → wwl=''
-//   [3] S59DGO – SSB, EDI dupe flag (col 13 = 'D')
+//   [3] S59DGO – SSB, EDI dupe flag (col 14 = 'D')
 //   [4] S57A  – date 980102 → 1998 (YY≥80), invalid locator JN86
 //   [5] S57B  – date 000704 → 2000 (YY<80)
 const SAMPLE_EDI = `
@@ -96,7 +96,7 @@ MOpe2=S59XYZ
 230902;1432;s57q;1;59;001;59;001;;JN76EF;100;;;
 230902;1445;S56M;2;599;002;599;002;;JN86AO;150;;;
 230902;1450;S58Z;3;59;003;59;003;;JN75;80;;;
-230902;1455;S59DGO;1;59;004;59;004;;JN86AO;120;;;D
+230902;1455;S59DGO;1;59;004;59;004;;JN86AO;120;;;;D
 230902;1500;ERROR;1;59;005;59;005;;JN76AB;50;;;
 230902;1505;bad
 980102;0815;S57A;1;59;006;59;006;;JN86;75;;;
@@ -262,7 +262,7 @@ describe('parseEDI', () => {
   });
 
   describe('duplicate flag', () => {
-    it('EDI dupe flag (col 13 = "D") → dupe=true',  () => assert.equal(result.qsos[3].dupe, true));
+    it('EDI dupe flag (col 14 = "D") → dupe=true',  () => assert.equal(result.qsos[3].dupe, true));
     it('normal record → dupe=false',                  () => assert.equal(result.qsos[0].dupe, false));
   });
 
@@ -628,5 +628,33 @@ describe('inline edit — field mutation', () => {
       applyEdit(q, 'wwl', 'JNABEF');  // non-digits in position 3-4
       assert.equal(q.wwl, '');
     });
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  Regression — 70cm PBand values, dupe flag column
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('regression — 70cm band and EDI dupe flag', () => {
+  for (const b of ['430 MHz', '432 MHz', '433 MHz', '435 MHz', '435MHz', '432.200', '70cm'])
+    it(`${b} → 70cm with FREQ`, () => {
+      assert.equal(normBand(b).band, '70cm');
+      assert.equal(normBand(b).freq, 432.2);
+    });
+  it('43x inside another number is not 70cm', () => {
+    assert.notEqual(normBand('2435 MHz').band, '70cm');
+    assert.notEqual(normBand('2,435 GHz').band, '70cm');
+  });
+
+  const edi = rec => parseEDI(`[REG1TEST;1]\nPBand=435 MHz\n[QSORecords;1]\n${rec}`, 'x').qsos[0];
+  it('D in col 14 → dupe', () =>
+    assert.equal(edi('260905;1400;S57Q;1;59;001;59;001;;JN76EF;0;;;;D').dupe, true));
+  it('N in col 13 (New-DXCC) → not a dupe', () =>
+    assert.equal(edi('260905;1400;S57Q;1;59;001;59;001;;JN76EF;100;;;N;').dupe, false));
+  it('recomputeDupes keeps the flag from the EDI file and still finds repeats', () => {
+    const r = vm.runInContext(`
+      _all = [{_bandKey:'a',ediDupe:true},{_bandKey:'b',ediDupe:false},{_bandKey:'b',ediDupe:false}];
+      recomputeDupes(); const _r = _all.map(q => q.dupe).join(); _all = []; _r`, ctx);
+    assert.equal(r, 'true,false,true');
   });
 });

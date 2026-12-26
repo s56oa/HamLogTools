@@ -10,14 +10,14 @@ All tests run in Node.js using the built-in `node:test` runner — no external d
 
 | Test file | Tool | Tests | Groups |
 |---|---|---|---|
-| `edi2adif.test.js` | `edi2adif.html` | 131 | 9 |
-| `edi-crosscheck.test.js` | `edi-crosscheck.html` | 87 | 10 |
-| `adif-merge.test.js` | `adif-merge.html` | 112 | 21 |
+| `edi2adif.test.js` | `edi2adif.html` | 142 | 10 |
+| `edi-crosscheck.test.js` | `edi-crosscheck.html` | 110 | 13 |
+| `adif-merge.test.js` | `adif-merge.html` | 128 | 23 |
 | `adif-qrz-filter.test.js` | `adif-qrz-filter.js` | 48 | 4 |
-| `vhf-logger/vhf-logger.test.js` | `vhf-logger/vhf-logger.html` | 241 | 21 |
-| `adif-stats.test.js` | `adif-stats.html` | 168 | 27 |
-| `adif2cab.test.js` | `adif2cab.html` | 191 | 31 |
-| `edi-validator.test.js` | `edi-validator.html` | 124 | 23 |
+| `vhf-logger/vhf-logger.test.js` | `vhf-logger/vhf-logger.html` | 280 | 27 |
+| `adif-stats.test.js` | `adif-stats.html` | 183 | 28 |
+| `adif2cab.test.js` | `adif2cab.html` | 206 | 32 |
+| `edi-validator.test.js` | `edi-validator.html` | 129 | 24 |
 
 The sections below document each test file in detail.
 
@@ -95,7 +95,7 @@ cases, and error handling.
 | RST & exchange | `rstS`, `rstR`, `stx`, `srx` fields extracted from correct column positions. |
 | Locator validation | 6-character Maidenhead grids kept in mixed case (first 4 uppercase, last 2 lowercase — e.g. `JN65ar`); 4-character grids rejected (`wwl` set to `''`). |
 | Distance | Parsed as integer; zero preserved. |
-| Duplicate flag | Column 13 value `D` → `dupe=true`; absent → `dupe=false`. |
+| Duplicate flag | Column 14 value `D` → `dupe=true`; absent → `dupe=false`. |
 | Key generation | `_key` follows `CALL\|YYYYMMDD\|HHMM` format; does not include band (that is added later by `handleFiles`). |
 | Source tracking | `src` filename attached to every QSO. |
 | Edge cases | Empty input, short records, CRLF line endings, minimum-field records (exactly 10 fields). |
@@ -197,14 +197,14 @@ Vsi testi tečejo v Node.js z vgrajenim izvajalcem `node:test` — brez zunanjih
 
 | Testna datoteka | Orodje | Testov | Skupin |
 |---|---|---|---|
-| `edi2adif.test.js` | `edi2adif.html` | 131 | 9 |
-| `edi-crosscheck.test.js` | `edi-crosscheck.html` | 87 | 10 |
-| `adif-merge.test.js` | `adif-merge.html` | 112 | 21 |
+| `edi2adif.test.js` | `edi2adif.html` | 142 | 10 |
+| `edi-crosscheck.test.js` | `edi-crosscheck.html` | 110 | 13 |
+| `adif-merge.test.js` | `adif-merge.html` | 128 | 23 |
 | `adif-qrz-filter.test.js` | `adif-qrz-filter.js` | 48 | 4 |
-| `vhf-logger/vhf-logger.test.js` | `vhf-logger/vhf-logger.html` | 241 | 21 |
-| `adif-stats.test.js` | `adif-stats.html` | 168 | 27 |
-| `adif2cab.test.js` | `adif2cab.html` | 191 | 31 |
-| `edi-validator.test.js` | `edi-validator.html` | 124 | 23 |
+| `vhf-logger/vhf-logger.test.js` | `vhf-logger/vhf-logger.html` | 280 | 27 |
+| `adif-stats.test.js` | `adif-stats.html` | 183 | 28 |
+| `adif2cab.test.js` | `adif2cab.html` | 206 | 32 |
+| `edi-validator.test.js` | `edi-validator.html` | 129 | 24 |
 
 Spodnji razdelki dokumentirajo vsako testno datoteko podrobno.
 
@@ -281,7 +281,7 @@ robnih primerov in obravnavanja napak.
 | RST in izmenjava | Polja `rstS`, `rstR`, `stx`, `srx` izvlečena iz pravilnih položajev stolpcev. |
 | Validacija lokatorja | Maidenhead mreže s 6 znaki se ohranijo z mešanimi črkami (prvi 4 znaki z velikimi, zadnja 2 z malimi — npr. `JN65ar`); mreže s 4 znaki so zavrnjene (`wwl` nastavljeno na `''`). |
 | Razdalja | Razčlenjena kot celo število; ničla ohranjena. |
-| Zastavica duplikata | Vrednost `D` v stolpcu 13 → `dupe=true`; odsotnost → `dupe=false`. |
+| Zastavica duplikata | Vrednost `D` v stolpcu 14 → `dupe=true`; odsotnost → `dupe=false`. |
 | Generiranje ključa | `_key` sledi obliki `KLICNI_ZNAK\|YYYYMMDD\|HHMM`; ne vsebuje pasu (ta se doda pozneje v `handleFiles`). |
 | Sledenje izvoru | Ime datoteke `src` je pripeto vsakemu QSO. |
 | Robni primeri | Prazen vnos, kratki zapisi, zaključki vrstic CRLF, zapisi z minimalnim številom polj (točno 10). |
@@ -363,7 +363,7 @@ je reimplementirana neposredno in testirana v izolaciji.
 
 ---
 
-## `edi-crosscheck.test.js` — 87 tests · 10 groups
+## `edi-crosscheck.test.js` — 110 tests · 13 groups
 
 Covers the pure logic of `edi-crosscheck.html`: suffix stripping, edit distance, EDI parsing, all crosscheck algorithms including configurable thresholds and missing-locator suggestions, and CW confusion detection.
 
@@ -486,7 +486,7 @@ Verifies that `CW_CONFUSION` is raised for CW QSOs with confusable callsign subs
 
 ---
 
-## `adif-merge.test.js` — 112 tests · 21 groups
+## `adif-merge.test.js` — 128 tests · 23 groups
 
 Covers the pure logic of `adif-merge.html`: ADIF parsing, deduplication, field normalization, export helpers, XSS escaping, CSV escaping, i18n key completeness, and regression tests for code-review fixes.
 
@@ -645,7 +645,7 @@ The CLI tool is evaluated inside a `node:vm` context that stubs `fs`, `https`, `
 
 ---
 
-## `vhf-logger/vhf-logger.test.js` — 241 tests · 21 groups
+## `vhf-logger/vhf-logger.test.js` — 280 tests · 27 groups
 
 Covers the pure logic of `vhf-logger/vhf-logger.html`: callsign normalization, band mapping, geo utilities, dupe detection, dupe recalculation, EDI build (spec-compliant scoring + 7-bit ASCII enforcement), crosscheck lookup, headline stats aggregation, filename slug building, crosscheck flags, EDI import parsing, ZIP generation, band colors, manual time state, and backup/restore validation.
 
@@ -810,7 +810,7 @@ Verifies EDI file parsing for the import feature.
 - Correct QSO count from a 3-record EDI fragment.
 - `YYMMDD` date in QSO records converted to full `YYYYMMDD` (YY ≥ 80 → 19xx, YY < 80 → 20xx).
 - Mode number `1` → `SSB`, `2` → `CW`.
-- Dupe flag `D` at col 13 detected; clean QSOs have `dupe=false`.
+- Dupe flag `D` at col 14 detected; clean QSOs have `dupe=false`.
 - Callsign uppercased; locator normalised to 4-upper + 2-lower mixed case.
 - Header fields (`PBand`, `PCall`) extracted.
 - UTC time parsed correctly from `HHMM`.
@@ -864,7 +864,7 @@ Verifies i18n key symmetry between SL and EN translations.
 
 ---
 
-## `adif-stats.test.js` — 168 tests · 27 groups
+## `adif-stats.test.js` — 183 tests · 28 groups
 
 Covers the pure logic of `adif-stats.html`: DXCC prefix lookup, band/mode normalisation, locator conversion, QRB calculation, ADIF parsing, statistics aggregation, filter logic, date/month formatting, XSS escaping, SVG chart helpers, grid-map color helpers, and i18n key completeness.
 
@@ -1097,7 +1097,7 @@ Tests the four pure grid-map color helper functions exposed by `adif-stats.html`
 
 ---
 
-## `adif2cab.test.js` — 191 tests · 31 groups
+## `adif2cab.test.js` — 206 tests · 32 groups
 
 Covers the pure logic of `adif2cab.html`: Cabrillo mode mapping, RST defaults, frequency conversion, ADIF parsing, exchange extraction per contest, QSO line formatting, XSS escaping, badge helpers, CONTESTS array structure, and i18n key completeness.
 
@@ -1312,7 +1312,7 @@ Maps ADIF mode to CSS badge class for the preview table.
 
 ---
 
-## `edi-validator.test.js` — 124 tests · 23 groups
+## `edi-validator.test.js` — 129 tests · 24 groups
 
 Covers the pure logic of `edi-validator.html`: Maidenhead geo utilities, and the full `validate()` function across all spec checks and issue types.
 
@@ -1533,7 +1533,7 @@ Verifies i18n key completeness and translation distinctness.
 
 ---
 
-## `edi-crosscheck.test.js` — 87 testov · 10 skupin
+## `edi-crosscheck.test.js` — 110 testov · 13 skupin
 
 Pokriva čisto logiko `edi-crosscheck.html`: odstranjevanje pripon, razdalja urejanja, razčlenjevanje EDI, vse algoritme crosschecka vključno z nastavljivimi pragovi in predlogi za manjkajoče lokatorje, ter zaznavanje CW zamenjav.
 
@@ -1656,7 +1656,7 @@ Preverja, da se `CW_CONFUSION` sproži za CW zveze z zamenljivimi klicnimi znaki
 
 ---
 
-## `adif-merge.test.js` — 112 testov · 21 skupin
+## `adif-merge.test.js` — 128 testov · 23 skupin
 
 Pokriva čisto logiko `adif-merge.html`: razčlenjevanje ADIF, deduplikacijo, normalizacijo polj, pomožnike za izvoz, XSS ubežanje, ubežanje CSV, popolnost i18n ključev in regresijske teste za popravke iz code reviewa.
 
@@ -1812,7 +1812,7 @@ CLI orodje se izvede znotraj konteksta `node:vm`, ki nadomesti `fs`, `https`, `p
 
 ---
 
-## `vhf-logger/vhf-logger.test.js` — 241 testov · 21 skupin
+## `vhf-logger/vhf-logger.test.js` — 280 testov · 27 skupin
 
 Pokriva čisto logiko `vhf-logger/vhf-logger.html`: normalizacijo klicnih znakov, mapiranje pasov, geo pomožnike, zaznavanje duplikatov, preračun duplikatov, gradnjo EDI (spec-skladno točkanje + prisila 7-bit ASCII), crosscheck poizvedbe, agregacijo vrhnjih statistik, gradnjo sluga imena datoteke, crosscheck zastavice, razčlenjevanje uvoza EDI, generiranje ZIP, barve pasov, stanje ročnega časa in validacijo backup/obnovi.
 
@@ -1977,7 +1977,7 @@ Preverja razčlenjevanje EDI datoteke za funkcijo uvoza.
 - Pravilno število QSO iz 3-zapisnega EDI fragmenta.
 - Datum `YYMMDD` v QSO zapisih pretvorjen v polni `YYYYMMDD` (YY ≥ 80 → 19xx, YY < 80 → 20xx).
 - Številka načina `1` → `SSB`, `2` → `CW`.
-- Zastavica duplikata `D` v stolpcu 13 zaznana; čisti QSO-ji imajo `dupe=false`.
+- Zastavica duplikata `D` v stolpcu 14 zaznana; čisti QSO-ji imajo `dupe=false`.
 - Klicni znak z velikimi črkami; lokator normaliziran na 4-velike + 2-male mešane črke.
 - Polja glave (`PBand`, `PCall`) izluščena.
 - UTC čas pravilno razčlenjen iz `HHMM`.
@@ -2031,7 +2031,7 @@ Preverja simetričnost i18n ključev med SL in EN prevodi.
 
 ---
 
-## `adif-stats.test.js` — 168 testov · 27 skupin
+## `adif-stats.test.js` — 183 testov · 28 skupin
 
 Pokriva čisto logiko `adif-stats.html`: iskanje DXCC predpon, normalizacijo pasu/načina, pretvorbo lokatorjev, izračun QRB, razčlenjevanje ADIF, agregacijo statistik, logiko filtrov, formatiranje datumov/mesecev, XSS ubežanje, pomočnike SVG grafikonov, barvne pomočnike grid mape in popolnost i18n ključev.
 
@@ -2263,7 +2263,7 @@ Testira štiri čiste barvne pomočnike grid mape razkrije `adif-stats.html`.
 
 ---
 
-## `adif2cab.test.js` — 191 testov · 31 skupin
+## `adif2cab.test.js` — 206 testov · 32 skupin
 
 Pokriva čisto logiko `adif2cab.html`: preslikavo načinov Cabrillo, privzete RST, pretvorbo frekvence, razčlenjevanje ADIF, ekstrakcijo izmenjave per tekmovanje, formatiranje vrstic QSO, XSS ubežanje, pomočnike za značke, strukturo polja CONTESTS in celovitost i18n ključev.
 
@@ -2451,7 +2451,7 @@ Cabrillo v3 specifikacija določa `RY` za RTTY (ne splošnega `DG`).
 
 ---
 
-## `edi-validator.test.js` — 124 testov · 23 skupin
+## `edi-validator.test.js` — 129 testov · 24 skupin
 
 Pokriva čisto logiko `edi-validator.html`: Maidenhead geo pomočnike in celotno funkcijo `validate()` za vse preverbe specifikacije in tipe težav.
 

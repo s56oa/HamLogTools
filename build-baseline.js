@@ -90,21 +90,23 @@ function normBand(s){
 //  Mirrors baseCall() in edi-crosscheck.html exactly so that the
 //  tool's runtime lookup keys match build-time keys.
 // ═══════════════════════════════════════════════════════════
+// Full callsign = prefix + digit(s) + letter suffix. A bare DXCC prefix (9A, S5, E7, HB0, DL1)
+// does not match, so 9A/S56OA is recognised as prefix+call and not as call "9A" with a suffix.
+const _FULL_CALL=/^(?:[A-Z]{1,2}|[A-Z][0-9]|[0-9][A-Z]{1,2})[0-9]+[A-Z]+$/;
+// Strips everything after the callsign (S56OA/P → S56OA), keeps a leading prefix (9A/S56OA/P → 9A/S56OA).
 function baseCall(call){
-  const u = call.toUpperCase();
-  const i = u.lastIndexOf('/');
-  if(i <= 0) return u;
-  // prefix-before-slash contains a digit -> treat as callsign+suffix
-  if(/\d/.test(u.slice(0, i))) return u.slice(0, i);
-  // otherwise prefix+call (e.g. OE/S59DGO) -> keep full
-  return u;
+  const u=call.toUpperCase(), parts=u.split('/');
+  if(parts.length===1||!parts[0]) return u;
+  let idx=parts.findIndex(p=>_FULL_CALL.test(p));
+  if(idx<0){
+    // Unusual call — take the longest part that contains a digit; the first one wins a tie.
+    idx=0;
+    parts.forEach((p,i)=>{ if(/[0-9]/.test(p)&&(!/[0-9]/.test(parts[idx])||p.length>parts[idx].length)) idx=i; });
+  }
+  return parts.slice(0,idx+1).join('/');
 }
 function callSuffix(call){
-  const u = call.toUpperCase();
-  const i = u.lastIndexOf('/');
-  if(i <= 0) return '';
-  if(/\d/.test(u.slice(0, i))) return u.slice(i+1);
-  return '';
+  return call.toUpperCase().slice(baseCall(call).length+1);
 }
 
 // ═══════════════════════════════════════════════════════════
