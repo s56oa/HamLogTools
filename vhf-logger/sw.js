@@ -1,7 +1,7 @@
-// VHF Logger — Service Worker v1.18
+// VHF Logger — Service Worker v1.19
 // Cache version: bump this string when releasing a new version of the app
 // so that users automatically get fresh files on next online visit.
-const CACHE = 'vhf-logger-v1.18';
+const CACHE = 'vhf-logger-v1.19';
 
 // Files that must be cached on install (app shell)
 const PRECACHE = [
@@ -67,12 +67,13 @@ self.addEventListener('fetch', e => {
 
 async function cacheFirst(req) {
   const c      = await caches.open(CACHE);
-  const cached = await c.match(req);
+  // The page is the same with any ?query: without signal such a link must open too
+  const cached = await c.match(req, { ignoreSearch: req.mode === 'navigate' });
   if (cached) return cached;
   try {
     const res = await fetch(req);
     if (res.ok) {
-      await c.put(req, res.clone());
+      await c.put(req, res.clone()).catch(() => {}); // full storage is not a lost connection
     }
     return res;
   } catch {

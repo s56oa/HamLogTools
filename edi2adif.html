@@ -211,13 +211,17 @@ td.editing{background:rgba(77,157,224,.1)!important;outline:1px solid var(--acce
 }
 #toast.show{transform:translateY(0);opacity:1}
 #toast.err{border-color:var(--danger);color:var(--danger)}
+@media(max-width:700px){
+  header{flex-wrap:wrap}
+  .stats-bar{order:3;width:100%;margin-left:0;flex-wrap:wrap;gap:.5rem 1.2rem}
+}
 </style>
 </head>
 <body>
 
 <header>
   <div class="logo">S56OA EDI<span class="arr">→</span>ADIF<span class="fmt"> converter</span></div>
-  <span class="version">v1.18</span>
+  <span class="version">v1.19</span>
   <div class="stats-bar" id="statsBar" style="display:none">
     <div class="stat"><span class="stat-val" id="sSrc">0</span><span data-i18n="statFiles">datotek</span></div>
     <div class="stat"><span class="stat-val" id="sQso">0</span>QSO</div>
@@ -464,7 +468,7 @@ function handleFiles(files){
           q.ops=[header['mope1'],header['mope2']].filter(Boolean).join(', ');
           q._bandKey=`${q._key}|${band}`;
         });
-        _all.push(...qsos);
+        for(const q of qsos) _all.push(q); // a spread overflows the stack with very large logs
         loaded++;
         if(loaded===files.length) finishLoad();
       }catch(err){
@@ -769,6 +773,19 @@ function exportCSV(){
 // ════════════════════════════════════════
 let _editActive=null; // {idx, field, td}
 
+// Distance as in EDI: whole km + 1, 111.2 km per degree (see qsoGeo() in vhf-logger). 0 = unknown.
+function locDistance(a, b){
+  const pos=loc=>{
+    if(!/^[A-R]{2}[0-9]{2}[A-X]{2}$/i.test(loc||'')) return null;
+    const c=[...loc.toUpperCase()].map(x=>x.charCodeAt(0));
+    return [((c[1]-65)*10+(c[3]-48)+(c[5]-65)/24+1/48-90)*Math.PI/180, ((c[0]-65)*20+(c[2]-48)*2+(c[4]-65)/12+1/24-180)*Math.PI/180];
+  };
+  const p=pos(a), q=pos(b);
+  if(!p||!q) return 0;
+  const h=Math.sin((q[0]-p[0])/2)**2+Math.cos(p[0])*Math.cos(q[0])*Math.sin((q[1]-p[1])/2)**2;
+  return Math.floor(2*Math.asin(Math.sqrt(h))*180/Math.PI*111.2)+1;
+}
+
 function startEdit(td, idx, field){
   if(_editActive) commitEdit();
   const qso=_all.find(q=>q._idx===idx);
@@ -843,11 +860,16 @@ function commitEdit(){
     const oldBandKey=qso._bandKey;
 
     if(field==='wwl'||field==='myLoc'){
-      const uc=v.toUpperCase();
+      const uc=v.toUpperCase(), before=qso[field];
       if(/^[A-R]{2}[0-9]{2}[A-X]{2}$/i.test(uc)){
         // wwl: mixed case (JN65ar); myLoc: all-uppercase per EDI/ADIF convention
         qso[field]=field==='wwl'?uc.slice(0,4)+uc.slice(4).toLowerCase():uc;
       } else { qso[field]=''; if(v) showToast(t('errLoc'),true); }
+      if(qso[field].toUpperCase()!==(before||'').toUpperCase()){
+        qso.dist=locDistance(qso.myLoc,qso.wwl); // the distance from the EDI belongs to the old locator
+        applyFilters();
+        return;
+      }
     } else if(field==='dateDisp'){
       const m=/^(\d{2})\.(\d{2})\.(\d{4})$/.exec(v);
       if(m){ qso.dateDisp=v; qso.date=`${m[3]}${m[2]}${m[1]}`; }
@@ -978,18 +1000,15 @@ function resetApp(){
 const dropArea=document.getElementById('dropArea');
 dropArea.addEventListener('dragover',e=>{e.preventDefault();dropArea.classList.add('drag')});
 dropArea.addEventListener('dragleave',()=>dropArea.classList.remove('drag'));
-dropArea.addEventListener('drop',e=>{
-  e.preventDefault();dropArea.classList.remove('drag');
-  handleFiles(e.dataTransfer.files);
-});
+dropArea.addEventListener('drop', () => dropArea.classList.remove('drag')); // the file itself is taken below
 document.getElementById('fileInput').addEventListener('change',e=>handleFiles(e.target.files));
 
-// Also allow drop on app area when loaded
+// One place takes dropped files, on the start screen and later
 document.addEventListener('dragover',e=>{if(Array.from(e.dataTransfer.types).includes('Files'))e.preventDefault();});
 document.addEventListener('drop',e=>{
   if(!e.dataTransfer.files.length) return;
   e.preventDefault();
-  if(document.getElementById('app').style.display!=='none') handleFiles(e.dataTransfer.files);
+  handleFiles(e.dataTransfer.files);
 });
 
 // ════════════════════════════════════════

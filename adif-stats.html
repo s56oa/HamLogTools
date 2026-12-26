@@ -186,7 +186,7 @@ tr:hover td{background:rgba(77,157,224,.04)}
 <body>
 <header>
   <div class="logo">S56OA ADIF<span class="arr">◎</span>Stats<span class="fmt"> tool</span></div>
-  <span class="version">v1.18</span>
+  <span class="version">v1.19</span>
   <div class="hdr-right">
     <button class="theme-btn" id="btnTheme" onclick="toggleTheme()">☀</button>
     <button class="lang-btn active" id="btnSL" onclick="setLang('sl')">SL</button>
@@ -789,7 +789,6 @@ const _gridExpanded = new Set();
 
 function handleDrop(e) {
   e.preventDefault();
-  document.getElementById('drop').classList.remove('over');
   loadFiles([...(e.dataTransfer.files||[])].filter(f =>
     /\.(adi|adif)$/i.test(f.name)));
 }
@@ -801,7 +800,7 @@ function loadFiles(files) {
   files.forEach(f => {
     const reader = new FileReader();
     reader.onload = e => {
-      _qsos.push(...parseADIF(e.target.result, f.name));
+      for(const q of parseADIF(e.target.result, f.name)) _qsos.push(q); // a spread overflows the stack with very large logs
       if(++done === files.length) finishLoad();
     };
     reader.readAsText(f, 'utf-8');
@@ -2460,7 +2459,11 @@ function renderQrbHistogram(st) {
 // EXPORT + TOAST + THEME + INIT
 // ══════════════════════════════════════════════════════════════════
 function exportHTML() {
-  const dash = document.getElementById('dashboard').innerHTML;
+  // The report has no scripts: leave out the controls that could not work in it
+  const copy = document.getElementById('dashboard').cloneNode(true);
+  copy.querySelectorAll('button').forEach(b => b.remove());
+  copy.querySelectorAll('[onclick]').forEach(el => el.removeAttribute('onclick'));
+  const dash = copy.innerHTML;
   const theme = document.documentElement.dataset.theme || 'dark';
   // collect inline CSS (skip external sheets to avoid CORS errors)
   let css = '';
@@ -2520,7 +2523,9 @@ function init() {
   const dropzone = document.getElementById('dropzone');
   dropzone.addEventListener('dragover', e => { e.preventDefault(); dropArea.classList.add('drag'); });
   dropzone.addEventListener('dragleave', () => dropArea.classList.remove('drag'));
-  dropzone.addEventListener('drop', e => { dropArea.classList.remove('drag'); handleDrop(e); });
+  // Files can be dropped anywhere, also when the dashboard is already shown
+  document.addEventListener('dragover', e => { if([...e.dataTransfer.types].includes('Files')) e.preventDefault(); });
+  document.addEventListener('drop', e => { dropArea.classList.remove('drag'); if(e.dataTransfer.files.length) handleDrop(e); });
   dropArea.addEventListener('click', e => {
     if(e.target.tagName !== 'BUTTON') document.getElementById('fileIn').click();
   });

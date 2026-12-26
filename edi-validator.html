@@ -110,7 +110,7 @@ td.msg{font-size:13px}
     <span class="arr">✓</span>
     <span class="fmt">Validator</span>
   </div>
-  <span class="version">v1.18</span>
+  <span class="version">v1.19</span>
   <div class="hdr-right">
     <button class="theme-btn" onclick="toggleTheme()">☀</button>
     <button class="lang-btn active" id="btnSL" onclick="setLang('sl')">SL</button>
@@ -240,6 +240,7 @@ let _lang = localStorage.getItem('edi-val-lang') || 'sl';
 let _filter = 'all';
 let _issues = [];
 let _filename = '';
+let _text = '';      // the loaded file, to show the findings again in another language
 let _qsoCount = 0;
 let _toastT;
 
@@ -254,7 +255,7 @@ function setLang(l) {
   document.getElementById('btnSL').classList.toggle('active', l === 'sl');
   document.getElementById('btnEN').classList.toggle('active', l === 'en');
   document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
-  if (_filename) renderResults();
+  if (_filename) { _issues = validate(_text).issues; renderResults(); }
 }
 function toggleTheme() {
   const h = document.documentElement;
@@ -594,7 +595,8 @@ function handleFile(file) {
   if (!file) return;
   const reader = new FileReader();
   reader.onload = e => {
-    const {issues, qsoCount} = validate(e.target.result);
+    _text = e.target.result;
+    const {issues, qsoCount} = validate(_text);
     _issues    = issues;
     _filename  = file.name;
     _qsoCount  = qsoCount;

@@ -44,7 +44,7 @@ function parseArgs(argv) {
 
 function printHelp() {
   console.log(`
-ADIF QRZ BURO Filter  —  v1.18 (HamLogTools)
+ADIF QRZ BURO Filter  —  v1.19 (HamLogTools)
 
 Usage:
   node adif-qrz-filter.js <input.adi> [options]

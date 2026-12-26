@@ -2,7 +2,36 @@
 
 Prvi razdelek je besedilo naslednje oziroma zadnje izdaje. Starejše različice: [Releases](https://github.com/s56oa/HamLogTools/releases).
 
-## Naslednja izdaja
+## v1.19 — Zanesljivejši Cabrillo, statistika in filter QRZ
+
+Vsa orodja HTML so bila pred izdajo preizkušena v brskalniku, tudi na ozkem zaslonu; orodja za ADIF še z dnevnikom z 20.000 zvezami.
+
+### Pomembno ob nadgradnji
+
+- **Statistika istega dnevnika bo malo drugačna:** Kreta, Baleari in podobne entitete DXCC se štejejo posebej, razdalje so natančnejše.
+
+### vhf-logger
+
+- **Brez signala** se shranjeni logger odpre tudi prek povezave z dodanim parametrom (`?…`).
+- Zadnji stolpec tabele nima več napisa »THDEL«.
+
+### edi2adif
+
+- **Po popravku lokatorja se razdalja izračuna znova.** Prej je v ADIF in CSV ostala stara.
+
+### adif-merge
+
+- **Popravek pasu, načina ali lokatorja** odstrani tudi stari `FREQ`, `SUBMODE` ali `DISTANCE`, ki bi bil v izvozu v nasprotju s popravkom.
+
+### edi-validator
+
+- **Menjava jezika** prevede tudi že izpisane ugotovitve.
+
+### Več orodij
+
+- **Datoteka, spuščena na začetni zaslon,** se v `edi2adif`, `adif-merge` in `adif2cab` naloži samo enkrat. Prej se je naložila dvakrat, zato so bile vse zveze podvojene, pri `adif2cab` tudi v izvozu.
+- **Zelo veliki dnevniki** (nad približno 100.000 zvez) ne ustavijo več nalaganja.
+- **Na telefonu** glava orodij ne sega več čez rob zaslona.
 
 ### adif2cab
 
@@ -16,6 +45,8 @@ Prvi razdelek je besedilo naslednje oziroma zadnje izdaje. Starejše različice:
 
 ### adif-stats
 
+- **Spuščanje datotek deluje**, tudi ko je statistika že prikazana. Prej se spuščena datoteka ni naložila.
+- **Izvoženo poročilo HTML** nima več gumbov, ki v njem niso delovali.
 - **Države:** prepoznane so vse predpone, prej so med neznanimi pristali tudi `2E0`, `LX`, `4O`, `ER`, `T7` in posebni znaki `HF`, `5P`, `7S`. Popravljeni so napačni vpisi (`4A` je Mehika, `KH7` Havaji, `BM`–`BQ` in `BU` Tajvan).
 - **Ločene države DXCC:** Kreta, Dodekanez, Baleari, Ålandski otoki, Madeira in druge se zdaj štejejo posebej.
 - **Razdalja** se računa iz vseh šestih znakov lokatorja. Prej je bila lahko napačna za več kot 100 km, v istem kvadratu pa vedno 0.
