@@ -324,215 +324,356 @@ function setLang(lang) {
 // ══════════════════════════════════════════════════════════════════
 // PREFIX_DB + lookupCall
 // ══════════════════════════════════════════════════════════════════
-const PREFIX_DB = {
-  // USA
-  K:['United States','NA'],W:['United States','NA'],N:['United States','NA'],
-  AA:['United States','NA'],AB:['United States','NA'],AC:['United States','NA'],
-  AD:['United States','NA'],AE:['United States','NA'],AF:['United States','NA'],
-  AG:['United States','NA'],AI:['United States','NA'],AJ:['United States','NA'],
-  AK:['United States','NA'],WB:['United States','NA'],WC:['United States','NA'],
-  WD:['United States','NA'],WE:['United States','NA'],WF:['United States','NA'],
-  WG:['United States','NA'],WI:['United States','NA'],WJ:['United States','NA'],
-  WK:['United States','NA'],WN:['United States','NA'],WO:['United States','NA'],
-  WR:['United States','NA'],WS:['United States','NA'],WT:['United States','NA'],
-  WU:['United States','NA'],WV:['United States','NA'],WX:['United States','NA'],
-  WY:['United States','NA'],WZ:['United States','NA'],
-  // Canada
-  VE:['Canada','NA'],VA:['Canada','NA'],VO:['Canada','NA'],VY:['Canada','NA'],
-  VB:['Canada','NA'],VC:['Canada','NA'],VD:['Canada','NA'],VF:['Canada','NA'],
-  // Mexico / C.America / Caribbean
-  XE:['Mexico','NA'],XF:['Mexico','NA'],
-  YN:['Nicaragua','NA'],HR:['Honduras','NA'],TG:['Guatemala','NA'],
-  YS:['El Salvador','NA'],TI:['Costa Rica','NA'],HP:['Panama','NA'],
-  HH:['Haiti','NA'],HI:['Dominican Republic','NA'],CO:['Cuba','NA'],CM:['Cuba','NA'],
-  KP4:['Puerto Rico','NA'],KP2:['US Virgin Islands','NA'],VP9:['Bermuda','NA'],
-  '6Y':['Jamaica','NA'],OX:['Greenland','NA'],
-  // S.America
-  PY:['Brazil','SA'],PP:['Brazil','SA'],PQ:['Brazil','SA'],PR:['Brazil','SA'],
-  PS:['Brazil','SA'],PT:['Brazil','SA'],PU:['Brazil','SA'],PW:['Brazil','SA'],PX:['Brazil','SA'],
-  LU:['Argentina','SA'],LO:['Argentina','SA'],LP:['Argentina','SA'],LQ:['Argentina','SA'],
-  LR:['Argentina','SA'],LS:['Argentina','SA'],LT:['Argentina','SA'],LV:['Argentina','SA'],LW:['Argentina','SA'],
-  CE:['Chile','SA'],OA:['Peru','SA'],HC:['Ecuador','SA'],HK:['Colombia','SA'],
-  YV:['Venezuela','SA'],YW:['Venezuela','SA'],ZP:['Paraguay','SA'],CX:['Uruguay','SA'],
-  CP:['Bolivia','SA'],'8R':['Guyana','SA'],PZ:['Suriname','SA'],FY:['French Guiana','SA'],
-  VP8:['Falkland Islands','SA'],
+// One line per country: name|continent|prefixes. "SN-SR" is a range over the last character.
+// The longest matching prefix wins. Series follow the ITU allocation table.
+const PREFIX_DB = buildPrefixDb(`
+  // North America
+  United States|NA|K N W AA-AK
+  Alaska|NA|KL
+  Puerto Rico|NA|KP3 KP4
+  US Virgin Islands|NA|KP2
+  Navassa Island|NA|KP1
+  Desecheo Island|NA|KP5
+  Canada|NA|CF-CK CY CZ VA-VG VO VX VY XJ-XO
+  Sable Island|NA|CY0
+  St. Paul Island|NA|CY9
+  Greenland|NA|OX XP
+  St. Pierre & Miquelon|NA|FP
+  Mexico|NA|XA-XI 4A-4C 6D-6J
+  Revillagigedo|NA|XF4
+  Guatemala|NA|TD TG
+  Belize|NA|V3
+  Honduras|NA|HQ HR
+  El Salvador|NA|HU YS
+  Nicaragua|NA|H6 H7 HT YN
+  Costa Rica|NA|TE TI
+  Cocos Island|NA|TI9
+  Panama|NA|H3 H8 H9 HO HP 3E 3F
+  Cuba|NA|CL CM CO T4
+  Haiti|NA|HH 4V
+  Dominican Republic|NA|HI
+  Jamaica|NA|6Y
+  Bahamas|NA|C6
+  Bermuda|NA|VP9
+  Cayman Islands|NA|ZF
+  Turks & Caicos|NA|VP5
+  Anguilla|NA|VP2E
+  Montserrat|NA|VP2M
+  British Virgin Islands|NA|VP2V
+  Antigua & Barbuda|NA|V2
+  St. Kitts & Nevis|NA|V4
+  Dominica|NA|J7
+  St. Lucia|NA|J6
+  St. Vincent|NA|J8
+  Grenada|NA|J3
+  Barbados|NA|8P
+  Guadeloupe|NA|FG
+  Martinique|NA|FM
+  Saint Barthelemy|NA|FJ
+  Saint Martin|NA|FS
+  Sint Eustatius & Saba|NA|PJ5 PJ6
+  Sint Maarten|NA|PJ7
+  San Andres & Providencia|NA|HK0
+  Aves Island|NA|YV0
+  United Nations HQ|NA|4U1U
+  // South America
+  Brazil|SA|PP-PY ZV-ZZ
+  Fernando de Noronha|SA|PY0F
+  Argentina|SA|AY AZ L2-L9 LO-LW
+  Chile|SA|CA-CE XQ XR 3G
+  Easter Island|SA|CE0Y
+  Juan Fernandez|SA|CE0Z
+  Uruguay|SA|CV-CX
+  Paraguay|SA|ZP
+  Bolivia|SA|CP
+  Peru|SA|OA-OC 4T
+  Ecuador|SA|HC HD
+  Galapagos|SA|HC8 HD8
+  Colombia|SA|HJ HK 5J 5K
+  Venezuela|SA|YV-YY 4M
+  Guyana|SA|8R
+  Suriname|SA|PZ
+  French Guiana|SA|FY
+  Trinidad & Tobago|SA|9Y 9Z
+  Aruba|SA|P4
+  Curacao|SA|PJ2
+  Bonaire|SA|PJ4
+  Falkland Islands|SA|VP8
   // Europe
-  DL:['Germany','EU'],DA:['Germany','EU'],DB:['Germany','EU'],DC:['Germany','EU'],
-  DD:['Germany','EU'],DE:['Germany','EU'],DF:['Germany','EU'],DG:['Germany','EU'],
-  DH:['Germany','EU'],DI:['Germany','EU'],DJ:['Germany','EU'],DK:['Germany','EU'],
-  DM:['Germany','EU'],DN:['Germany','EU'],DO:['Germany','EU'],DP:['Germany','EU'],
-  DQ:['Germany','EU'],DR:['Germany','EU'],
-  F:['France','EU'],TM:['France','EU'],
-  G:['England','EU'],M:['England','EU'],
-  GW:['Wales','EU'],MW:['Wales','EU'],GM:['Scotland','EU'],MM:['Scotland','EU'],
-  GI:['Northern Ireland','EU'],MI:['Northern Ireland','EU'],
-  GD:['Isle of Man','EU'],GJ:['Jersey','EU'],MJ:['Jersey','EU'],GU:['Guernsey','EU'],
-  EI:['Ireland','EU'],
-  I:['Italy','EU'],IS:['Sardinia','EU'],IT:['Italy','EU'],
-  OE:['Austria','EU'],
-  OK:['Czech Republic','EU'],OL:['Czech Republic','EU'],
-  OM:['Slovakia','EU'],
-  SP:['Poland','EU'],SN:['Poland','EU'],SO:['Poland','EU'],SQ:['Poland','EU'],SR:['Poland','EU'],
-  S5:['Slovenia','EU'],
-  HB:['Switzerland','EU'],HB0:['Liechtenstein','EU'],
-  ON:['Belgium','EU'],
-  PA:['Netherlands','EU'],PB:['Netherlands','EU'],PC:['Netherlands','EU'],
-  PD:['Netherlands','EU'],PE:['Netherlands','EU'],PF:['Netherlands','EU'],
-  PG:['Netherlands','EU'],PH:['Netherlands','EU'],PI:['Netherlands','EU'],
-  OZ:['Denmark','EU'],
-  OH:['Finland','EU'],OG:['Finland','EU'],OI:['Finland','EU'],
-  SM:['Sweden','EU'],SA:['Sweden','EU'],SB:['Sweden','EU'],SC:['Sweden','EU'],
-  SD:['Sweden','EU'],SE:['Sweden','EU'],SF:['Sweden','EU'],SG:['Sweden','EU'],
-  SI:['Sweden','EU'],SJ:['Sweden','EU'],SK:['Sweden','EU'],SL:['Sweden','EU'],
-  LA:['Norway','EU'],LB:['Norway','EU'],LC:['Norway','EU'],LD:['Norway','EU'],
-  LE:['Norway','EU'],LF:['Norway','EU'],LG:['Norway','EU'],LH:['Norway','EU'],
-  TF:['Iceland','EU'],OY:['Faroe Islands','EU'],JW:['Svalbard','EU'],JX:['Jan Mayen','EU'],
-  YL:['Latvia','EU'],ES:['Estonia','EU'],LY:['Lithuania','EU'],
-  EU:['Belarus','EU'],EV:['Belarus','EU'],EW:['Belarus','EU'],
-  UT:['Ukraine','EU'],UR:['Ukraine','EU'],US:['Ukraine','EU'],UU:['Ukraine','EU'],
-  UV:['Ukraine','EU'],UW:['Ukraine','EU'],UX:['Ukraine','EU'],UY:['Ukraine','EU'],UZ:['Ukraine','EU'],
-  EM:['Ukraine','EU'],EN:['Ukraine','EU'],EO:['Ukraine','EU'],
-  '9A':['Croatia','EU'],
-  YU:['Serbia','EU'],YT:['Serbia','EU'],YZ:['Serbia','EU'],
-  E7:['Bosnia','EU'],T9:['Bosnia','EU'],
-  Z6:['Kosovo','EU'],Z3:['North Macedonia','EU'],ZA:['Albania','EU'],
-  LZ:['Bulgaria','EU'],
-  YO:['Romania','EU'],YP:['Romania','EU'],YQ:['Romania','EU'],YR:['Romania','EU'],
-  SV:['Greece','EU'],SW:['Greece','EU'],
-  HA:['Hungary','EU'],HG:['Hungary','EU'],
-  EA:['Spain','EU'],EB:['Spain','EU'],EC:['Spain','EU'],ED:['Spain','EU'],
-  EE:['Spain','EU'],EF:['Spain','EU'],EG:['Spain','EU'],EH:['Spain','EU'],
-  EA8:['Canary Islands','AF'],EA9:['Ceuta & Melilla','AF'],
-  CT:['Portugal','EU'],CS:['Portugal','EU'],
-  TA:['Turkey','EU'],
-  C3:['Andorra','EU'],
-  '5B':['Cyprus','AS'],P3:['Cyprus','AS'],
-  '4X':['Israel','AS'],'4Z':['Israel','AS'],
-  // Russia — continent resolved dynamically in lookupCall
-  R:['Russia','EU'],
-  RA:['Russia','EU'],RB:['Russia','EU'],RC:['Russia','EU'],RD:['Russia','EU'],
-  RE:['Russia','EU'],RF:['Russia','EU'],RG:['Russia','EU'],RH:['Russia','EU'],
-  RI:['Russia','EU'],RJ:['Russia','EU'],RK:['Russia','EU'],RL:['Russia','EU'],
-  RM:['Russia','EU'],RN:['Russia','EU'],RO:['Russia','EU'],RP:['Russia','EU'],
-  RQ:['Russia','EU'],RR:['Russia','EU'],RS:['Russia','EU'],RT:['Russia','EU'],
-  RU:['Russia','EU'],RV:['Russia','EU'],RW:['Russia','EU'],RX:['Russia','EU'],
-  RY:['Russia','EU'],RZ:['Russia','EU'],
-  UA:['Russia','EU'],UB:['Russia','EU'],UC:['Russia','EU'],
-  UD:['Russia','EU'],UF:['Russia','EU'],UG:['Russia','EU'],
+  England|EU|G M 2
+  Wales|EU|GW GC MW MC 2W
+  Scotland|EU|GM GS MM MS 2M
+  Northern Ireland|EU|GI GN MI MN 2I
+  Isle of Man|EU|GD GT MD MT 2D
+  Jersey|EU|GJ GH MJ MH 2J
+  Guernsey|EU|GU GP MU MP 2U
+  Ireland|EU|EI EJ
+  France|EU|F HW-HY TH TM TO-TQ TV-TX
+  Corsica|EU|TK
+  Monaco|EU|3A
+  Belgium|EU|ON-OT
+  Netherlands|EU|PA-PI
+  Luxembourg|EU|LX
+  Germany|EU|DA-DR Y2-Y9
+  Austria|EU|OE 4U1V
+  Switzerland|EU|HB HE
+  Liechtenstein|EU|HB0
+  ITU Geneva|EU|4U1I
+  Italy|EU|I
+  Sardinia|EU|IS IM0
+  San Marino|EU|T7
+  Vatican|EU|HV
+  Order of Malta|EU|1A
+  Malta|EU|9H
+  Spain|EU|EA-EH AM-AO
+  Balearic Islands|EU|EA6
+  Portugal|EU|CQ-CT
+  Azores|EU|CU CT8
+  Andorra|EU|C3
+  Gibraltar|EU|ZB
+  Slovenia|EU|S5
+  Croatia|EU|9A
+  Bosnia|EU|E7 T9
+  Serbia|EU|YT YU YZ
+  Montenegro|EU|4O
+  Kosovo|EU|Z6
+  North Macedonia|EU|Z3
+  Albania|EU|ZA
+  Greece|EU|SV-SZ J4
+  Crete|EU|SV9 J49
+  Dodecanese|EU|SV5 J45
+  Bulgaria|EU|LZ
+  Romania|EU|YO-YR
+  Moldova|EU|ER
+  Hungary|EU|HA HG
+  Slovakia|EU|OM
+  Czech Republic|EU|OK OL
+  Poland|EU|HF SN-SR 3Z
+  Denmark|EU|OU-OW OZ 5P 5Q
+  Faroe Islands|EU|OY
+  Sweden|EU|SA-SM 7S 8S
+  Norway|EU|LA-LN
+  Svalbard|EU|JW
+  Jan Mayen|EU|JX
+  Iceland|EU|TF
+  Finland|EU|OF-OJ
+  Aland Islands|EU|OF0 OG0 OH0 OI0
+  Market Reef|EU|OJ0
+  Estonia|EU|ES
+  Latvia|EU|YL
+  Lithuania|EU|LY
+  Belarus|EU|EU-EW
+  Ukraine|EU|EM-EO UR-UZ U5
+  Turkey|EU|TA-TC YM
+  Russia|EU|R U UA-UI
+  Kaliningrad|EU|UA2
+  Franz Josef Land|EU|R1FJ RI1F
   // Asia
-  JA:['Japan','AS'],JE:['Japan','AS'],JF:['Japan','AS'],JG:['Japan','AS'],
-  JH:['Japan','AS'],JI:['Japan','AS'],JJ:['Japan','AS'],JK:['Japan','AS'],
-  JL:['Japan','AS'],JM:['Japan','AS'],JN:['Japan','AS'],JO:['Japan','AS'],
-  JP:['Japan','AS'],JQ:['Japan','AS'],JR:['Japan','AS'],JS:['Japan','AS'],
-  BY:['China','AS'],BA:['China','AS'],BG:['China','AS'],BH:['China','AS'],
-  BI:['China','AS'],BJ:['China','AS'],BK:['China','AS'],BL:['China','AS'],
-  BM:['China','AS'],BN:['China','AS'],BO:['China','AS'],BT:['China','AS'],BU:['China','AS'],
-  BV:['Taiwan','AS'],
-  HL:['South Korea','AS'],DS:['South Korea','AS'],DT:['South Korea','AS'],
-  P5:['North Korea','AS'],
-  HS:['Thailand','AS'],E2:['Thailand','AS'],
-  VU:['India','AS'],VT:['India','AS'],AT:['India','AS'],
-  AP:['Pakistan','AS'],
-  DU:['Philippines','AS'],'9V':['Singapore','AS'],
-  YB:['Indonesia','OC'],YC:['Indonesia','OC'],YD:['Indonesia','OC'],YE:['Indonesia','OC'],YF:['Indonesia','OC'],
-  VS:['Hong Kong','AS'],'9W':['Malaysia','AS'],'9M':['Malaysia','AS'],
-  S2:['Bangladesh','AS'],'4S':['Sri Lanka','AS'],
-  A4:['Oman','AS'],A6:['UAE','AS'],A7:['Qatar','AS'],A9:['Bahrain','AS'],
-  '7Z':['Saudi Arabia','AS'],HZ:['Saudi Arabia','AS'],
-  OD:['Lebanon','AS'],YK:['Syria','AS'],
-  '4A':['Iraq','AS'],YI:['Iraq','AS'],
-  EP:['Iran','AS'],EQ:['Iran','AS'],
-  UN:['Kazakhstan','AS'],UO:['Kazakhstan','AS'],UP:['Kazakhstan','AS'],UQ:['Kazakhstan','AS'],
-  EX:['Kyrgyzstan','AS'],EY:['Tajikistan','AS'],EZ:['Turkmenistan','AS'],UK:['Uzbekistan','AS'],
-  '4J':['Azerbaijan','AS'],'4K':['Azerbaijan','AS'],EK:['Armenia','AS'],
-  '9K':['Kuwait','AS'],
-  VK:['Australia','OC'],ZL:['New Zealand','OC'],
-  YJ:['Vanuatu','OC'],H4:['Solomon Islands','OC'],T8:['Palau','OC'],V6:['Micronesia','OC'],
-  KH6:['Hawaii','OC'],KH0:['Mariana Islands','OC'],KH2:['Guam','OC'],
+  Japan|AS|JA-JS 7J-7N 8J-8N
+  Ogasawara|AS|JD1
+  Mongolia|AS|JT-JV
+  China|AS|B XS 3H-3U
+  Taiwan|AS|BM-BQ BU-BX
+  Hong Kong|AS|VR VS6
+  Macao|AS|XX
+  South Korea|AS|HL DS DT D7-D9 6K-6N
+  North Korea|AS|HM P5-P9
+  Philippines|AS|DU-DZ 4D-4I
+  Vietnam|AS|XV 3W
+  Laos|AS|XW
+  Cambodia|AS|XU
+  Thailand|AS|HS E2
+  Myanmar|AS|XY XZ
+  Malaysia|AS|9M 9W
+  Singapore|AS|9V S6
+  India|AS|AT-AW VT-VW 8T-8Y
+  Andaman & Nicobar|AS|VU4
+  Lakshadweep|AS|VU7
+  Pakistan|AS|AP-AS 6P-6S
+  Bangladesh|AS|S2 S3
+  Sri Lanka|AS|4P-4S
+  Maldives|AS|8Q
+  Nepal|AS|9N
+  Bhutan|AS|A5
+  Afghanistan|AS|YA T6
+  Iran|AS|EP EQ 9B-9D
+  Iraq|AS|HN YI
+  Syria|AS|YK 6C
+  Lebanon|AS|OD
+  Israel|AS|4X 4Z
+  Palestine|AS|E4
+  Jordan|AS|JY
+  Saudi Arabia|AS|HZ 7Z 8Z
+  Kuwait|AS|9K
+  Bahrain|AS|A9
+  Qatar|AS|A7
+  UAE|AS|A6
+  Oman|AS|A4
+  Yemen|AS|7O
+  Cyprus|AS|5B C4 H2 P3
+  UK Bases on Cyprus|AS|ZC4
+  Georgia|AS|4L
+  Armenia|AS|EK
+  Azerbaijan|AS|4J 4K
+  Kazakhstan|AS|UN-UQ
+  Kyrgyzstan|AS|EX
+  Tajikistan|AS|EY
+  Turkmenistan|AS|EZ
+  Uzbekistan|AS|UJ-UM
+  // Oceania
+  Australia|OC|AX VH-VN VZ
+  Norfolk Island|OC|VK9N
+  Christmas Island|OC|VK9X
+  Cocos (Keeling)|OC|VK9C
+  Lord Howe Island|OC|VK9L
+  Macquarie Island|OC|VK0M
+  New Zealand|OC|ZK-ZM
+  Chatham Islands|OC|ZL7
+  Tokelau|OC|ZK3
+  Cook Islands|OC|E5 ZK1
+  Niue|OC|E6 ZK2
+  Papua New Guinea|OC|P2
+  Indonesia|OC|JZ PK-PO YB-YH 7A-7I 8A-8I
+  Timor-Leste|OC|4W
+  Brunei|OC|V8
+  East Malaysia|OC|9M6 9M8 9W6 9W8
+  Hawaii|OC|KH6 KH7
+  Guam|OC|KH2
+  Mariana Islands|OC|KH0
+  Baker & Howland|OC|KH1
+  Johnston Island|OC|KH3
+  Midway Island|OC|KH4
+  Palmyra & Jarvis|OC|KH5
+  Kure Island|OC|KH7K
+  American Samoa|OC|KH8
+  Wake Island|OC|KH9
+  Samoa|OC|5W
+  Tonga|OC|A3
+  Fiji|OC|3D2
+  Vanuatu|OC|YJ
+  Solomon Islands|OC|H4
+  Temotu|OC|H40
+  Nauru|OC|C2
+  Tuvalu|OC|T2
+  Kiribati|OC|T3
+  Marshall Islands|OC|V7
+  Micronesia|OC|V6
+  Palau|OC|T8
+  New Caledonia|OC|FK
+  French Polynesia|OC|FO
+  Wallis & Futuna|OC|FW
+  Pitcairn Island|OC|VP6
   // Africa
-  ZS:['South Africa','AF'],ZT:['South Africa','AF'],ZU:['South Africa','AF'],
-  '5N':['Nigeria','AF'],'5O':['Nigeria','AF'],
-  '7X':['Algeria','AF'],CN:['Morocco','AF'],
-  D4:['Cape Verde','AF'],'9G':['Ghana','AF'],'9J':['Zambia','AF'],
-  '9Q':['DR Congo','AF'],TZ:['Mali','AF'],'6W':['Senegal','AF'],
-  XT:['Burkina Faso','AF'],TU:['Ivory Coast','AF'],
-  '5V':['Togo','AF'],TY:['Benin','AF'],
-  '5Z':['Kenya','AF'],'5H':['Tanzania','AF'],
-  ET:['Ethiopia','AF'],'6O':['Somalia','AF'],
-  ST:['Sudan','AF'],SU:['Egypt','AF'],
-  A2:['Botswana','AF'],Z2:['Zimbabwe','AF'],
-  '9X':['Rwanda','AF'],'9U':['Burundi','AF'],
-  D2:['Angola','AF'],D3:['Angola','AF'],C5:['Gambia','AF'],EL:['Liberia','AF'],
+  South Africa|AF|S8 ZR-ZU
+  Eswatini|AF|3DA
+  Lesotho|AF|7P
+  Namibia|AF|V5
+  Botswana|AF|A2 8O
+  Zimbabwe|AF|Z2
+  Zambia|AF|9I 9J
+  Malawi|AF|7Q
+  Mozambique|AF|C8 C9
+  Madagascar|AF|5R 5S 6X
+  Mauritius|AF|3B
+  Agalega & St. Brandon|AF|3B6 3B7
+  Rodriguez Island|AF|3B9
+  Reunion|AF|FR
+  Mayotte|AF|FH
+  Comoros|AF|D6
+  Seychelles|AF|S7
+  Chagos|AF|VQ9
+  Tanzania|AF|5H 5I
+  Kenya|AF|5Y 5Z
+  Uganda|AF|5X
+  Rwanda|AF|9X
+  Burundi|AF|9U
+  Somalia|AF|6O T5
+  Djibouti|AF|J2
+  Ethiopia|AF|ET 9E 9F
+  Eritrea|AF|E3
+  Sudan|AF|ST 6T 6U
+  South Sudan|AF|Z8
+  Egypt|AF|SU 6A 6B
+  Libya|AF|5A
+  Tunisia|AF|3V TS
+  Algeria|AF|7R 7T-7Y
+  Morocco|AF|CN 5C-5G
+  Western Sahara|AF|S0
+  Ceuta & Melilla|AF|EA9
+  Canary Islands|AF|EA8
+  Madeira|AF|CT3
+  Mauritania|AF|5T
+  Mali|AF|TZ
+  Senegal|AF|6V 6W
+  Gambia|AF|C5
+  Guinea-Bissau|AF|J5
+  Guinea|AF|3X
+  Sierra Leone|AF|9L
+  Liberia|AF|A8 D5 EL 5L 5M 6Z
+  Ivory Coast|AF|TU
+  Ghana|AF|9G
+  Togo|AF|5V
+  Benin|AF|TY
+  Nigeria|AF|5N 5O
+  Niger|AF|5U
+  Burkina Faso|AF|XT
+  Cape Verde|AF|D4
+  Cameroon|AF|TJ
+  Chad|AF|TT
+  Central African Republic|AF|TL
+  Congo|AF|TN
+  DR Congo|AF|9O-9T
+  Gabon|AF|TR
+  Equatorial Guinea|AF|3C
+  Annobon|AF|3C0
+  Sao Tome & Principe|AF|S9
+  Angola|AF|D2 D3
+  St. Helena|AF|ZD7
+  Ascension Island|AF|ZD8
+  Tristan da Cunha|AF|ZD9
+  Bouvet Island|AF|3Y0
   // Antarctica
-  DP0:['Antarctica','AN'],KC4:['Antarctica','AN'],
-  // USA special DXCC entities (separate from K/W/N)
-  KL:['Alaska','NA'],
-  KH8:['American Samoa','OC'],KH9:['Wake Island','OC'],
-  KH1:['Baker & Howland','OC'],KH3:['Johnston Island','OC'],
-  KH4:['Midway Island','OC'],KH5:['Palmyra & Jarvis','OC'],
-  KH7:['Kure Island','OC'],
-  KP1:['Navassa Island','NA'],KP5:['Desecheo Island','NA'],
-  // France overseas (separate DXCC from F)
-  FG:['Guadeloupe','NA'],FM:['Martinique','NA'],
-  FP:['St. Pierre & Miquelon','NA'],FJ:['Saint Barthelemy','NA'],
-  FR:['Reunion','AF'],FH:['Mayotte','AF'],
-  FO:['French Polynesia','OC'],FW:['Wallis & Futuna','OC'],
-  TK:['Corsica','EU'],
-  // Portugal overseas
-  CU:['Azores','EU'],CT3:['Madeira','AF'],
-  // Netherlands overseas
-  P4:['Aruba','SA'],
-  PJ2:['Curacao','SA'],PJ4:['Bonaire','SA'],
-  PJ5:['Sint Eustatius & Saba','NA'],PJ7:['Sint Maarten','NA'],
-  // British overseas
-  VP2E:['Anguilla','NA'],VP2M:['Montserrat','NA'],VP2V:['British Virgin Islands','NA'],
-  VP5:['Turks & Caicos','NA'],VP6:['Pitcairn Island','OC'],
-  ZD7:['St. Helena','AF'],ZD8:['Ascension Island','AF'],ZD9:['Tristan da Cunha','AF'],
-  ZF:['Cayman Islands','NA'],
-  VQ9:['Chagos','AF'],
-  // Russia special
-  UA2:['Kaliningrad','EU'],
-  // Europe missing entities
-  '9H':['Malta','EU'],
-  // Africa additions
-  '3B8':['Mauritius','AF'],'3B9':['Rodriguez Island','AF'],
-  '7P':['Lesotho','AF'],'7Q':['Malawi','AF'],
-  '9L':['Sierra Leone','AF'],'9N':['Nepal','AS'],
-  // Asia additions
-  XV:['Vietnam','AS'],'3W':['Vietnam','AS'],
-  XW:['Laos','AS'],XZ:['Myanmar','AS'],
-  A5:['Bhutan','AS'],
-  // Oceania additions
-  '3D2':['Fiji','OC'],T2:['Tuvalu','OC'],
-  T3:['Kiribati','OC'],V7:['Marshall Islands','OC'],
-};
+  Antarctica|AN|CE9 DP0 RI1A
+`);
 
-const _rusPfx = new Set([
-  'R','RA','RB','RC','RD','RE','RF','RG','RH','RI','RJ','RK','RL',
-  'RM','RN','RO','RP','RQ','RR','RS','RT','RU','RV','RW','RX','RY','RZ',
-  'UA','UB','UC','UD','UF','UG',
-]);
+function buildPrefixDb(text) {
+  const db = {}, abc = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  for(const line of text.split('\n')) {
+    const [country, cont, list] = line.trim().split('|');
+    if(!list) continue; // comment or empty line
+    for(const item of list.split(' ')) {
+      const [from, to = from] = item.split('-');
+      const stem = from.slice(0, -1);
+      for(let k = abc.indexOf(from.slice(-1)); k <= abc.indexOf(to.slice(-1)); k++) db[stem + abc[k]] = [country, cont];
+    }
+  }
+  return db;
+}
+
+// Entities whose number can follow several equivalent letters → the form used in PREFIX_DB.
+const _CALL_ALIASES = [
+  [/^[ANW]([HL]\d)/,             'K$1'],   // AH6, NH6, WH6 → KH6; AL7, NL7, WL7 → KL7
+  [/^[NW](P\d)/,                 'K$1'],   // NP4, WP4 → KP4
+  [/^(?:E[B-H]|A[MNO])(?=[689])/, 'EA'],    // EB8, AM8 → EA8
+  [/^S[WXYZ](?=[59])/,           'SV'],    // SW9 → SV9
+  [/^C[QRS](?=[389])/,           'CT'],    // CR3, CS8 → CT3, CT8
+  [/^CT9/,                       'CT3'],
+];
 
 function lookupCall(rawCall) {
   if(!rawCall) return {country:'Unknown', cont:'?'};
-  let call = rawCall.toUpperCase().trim();
-  // handle prefix/call notation (OE/S59DGO → OE; S59DGO/P → S59DGO)
-  if(call.includes('/')) {
-    const parts = call.split('/');
-    if(/^[A-Z]{1,4}$/.test(parts[0])) call = parts[0]; // pure letter prefix
-    else call = parts[0];                                // strip /suffix
-  }
+  // OE/S59DGO → OE; S59DGO/P → S59DGO
+  let call = rawCall.toUpperCase().trim().split('/')[0];
+  for(const [re, to] of _CALL_ALIASES) call = call.replace(re, to);
+  if(/^KG4[A-Z]{2}$/.test(call)) return {country:'Guantanamo Bay', cont:'NA'}; // KG4 + 1 or 3 letters is the USA
+  if(/^KC4(AA|US)/.test(call))   return {country:'Antarctica', cont:'AN'};     // other KC4 calls are in the USA
+  if(/^(R[A-Z]?|U[A-I]?)2[FK]/.test(call)) return {country:'Kaliningrad', cont:'EU'};
   for(let len = Math.min(4, call.length); len >= 1; len--) {
-    const pfx = call.slice(0, len);
-    if(PREFIX_DB[pfx]) {
-      let [country, cont] = PREFIX_DB[pfx];
-      if(country === 'Russia' && _rusPfx.has(pfx)) {
-        const m = rawCall.toUpperCase().match(/[0-9]/);
-        if(m && (m[0] === '9' || m[0] === '0'))
-          return {country:'Russia (Asiatic)', cont:'AS'};
-      }
-      return {country, cont};
-    }
+    const hit = PREFIX_DB[call.slice(0, len)];
+    if(!hit) continue;
+    const [country, cont] = hit;
+    if(country === 'Russia' && /^[A-Z]+[089]/.test(call)) return {country:'Russia (Asiatic)', cont:'AS'};
+    return {country, cont};
   }
   return {country:'Unknown', cont:'?'};
 }
@@ -540,11 +681,13 @@ function lookupCall(rawCall) {
 // ══════════════════════════════════════════════════════════════════
 // GEO UTILS
 // ══════════════════════════════════════════════════════════════════
+// Centre of the locator: of the 6-character subsquare when given, otherwise of the 4-character square.
 function locToLatLon(loc) {
-  if(!loc || loc.length < 4) return null;
-  const s = loc.toUpperCase();
-  const lon = (s.charCodeAt(0)-65)*20 + (parseInt(s[2])||0)*2 - 180 + 1;
-  const lat = (s.charCodeAt(1)-65)*10 + (parseInt(s[3])||0) - 90 + 0.5;
+  const m = /^([A-R])([A-R])(\d)(\d)(?:([A-X])([A-X]))?/.exec((loc||'').toUpperCase().trim());
+  if(!m) return null;
+  const n = ch => ch.charCodeAt(0) - 65;
+  const lon = n(m[1])*20 + m[3]*2 - 180 + (m[5] ? n(m[5])/12 + 1/24 : 1);
+  const lat = n(m[2])*10 + m[4]*1 -  90 + (m[6] ? n(m[6])/24 + 1/48 : 0.5);
   return [lat, lon];
 }
 function haversine(loc1, loc2) {

@@ -121,7 +121,7 @@ describe('lookupCall', () => {
     assert.equal(r.country, 'Austria');
   });
   it('unknown call returns Unknown/?', () => {
-    const r = lookupCall('ZZ9ZZZ');
+    const r = lookupCall('Q1ABC');
     assert.equal(r.country, 'Unknown');
     assert.equal(r.cont, '?');
   });
@@ -189,13 +189,14 @@ describe('locToLatLon', () => {
   });
   it('null input → null', ()   => assert.equal(locToLatLon(null), null));
   it('too short → null', ()    => assert.equal(locToLatLon('JN'), null));
-  it('6-char parsed as 4', () => {
-    const r4 = locToLatLon('JN65');
-    const r6 = locToLatLon('JN65ar');
-    // first 4 chars determine result
-    assert.equal(r4[0], r6[0]);
-    assert.equal(r4[1], r6[1]);
+  it('6-char → centre of the subsquare', () => {
+    const [lat, lon] = locToLatLon('JN76ar');
+    assert.ok(Math.abs(lat - (46 + 17/24 + 1/48)) < 1e-9);
+    assert.ok(Math.abs(lon - (14 + 1/24)) < 1e-9);
   });
+  it('case does not matter', () => assert.equal(locToLatLon('jn76AR').join(), locToLatLon('JN76ar').join()));
+  it('invalid subsquare → centre of the square', () => assert.equal(locToLatLon('JN76ZZ').join(), locToLatLon('JN76').join()));
+  it('not a locator → null', () => { for(const x of ['ZZ99','12AB','JNAB','']) assert.equal(locToLatLon(x), null); });
 });
 
 // ─────────────────────────────────────────────────────────────────
@@ -317,7 +318,7 @@ describe('parseADIF — country/cont', () => {
     assert.equal(q[0].cont, 'AS');
   });
   it('unknown → Unknown/?', () => {
-    const q = parseADIF(adif({CALL:'ZZ9ZZZ',BAND:'20m',MODE:'SSB'}), 'f.adi');
+    const q = parseADIF(adif({CALL:'Q1ABC',BAND:'20m',MODE:'SSB'}), 'f.adi');
     assert.equal(q[0].country, 'Unknown');
     assert.equal(q[0].cont, '?');
   });
@@ -955,4 +956,95 @@ describe('parseADIF — field length in bytes / CRLF inside values', () => {
   it('emoji, byte length', () => check(rec(bytes('Ana 📡'), 'Ana 📡', ''), 'Ana 📡'));
   it('Latin-1 file read as UTF-8 (U+FFFD)', () => check(rec(6, 'M\uFFFDller', ''), 'M\uFFFDller'));
   it('length beyond the end of data does not hang', () => assert.equal(parseADIF('<CALL:5>S50XX<NAME:999999>Žiga<EOR>', 'f').length <= 1, true));
+});
+
+describe('lookupCall — countries by prefix', () => {
+  const check = (calls, country, cont) => it(`${calls} → ${country}`, () => {
+    for(const c of calls.split(' ')) { const r = lookupCall(c); assert.equal(r.country, country, c); assert.equal(r.cont, cont, c); }
+  });
+  check('G3ABC M0ABC 2E0MDJ 2E1ABC GB2ABC GX3ABC M7ABC', 'England', 'EU');
+  check('2W0PUT GW3ABC MC0ABC', 'Wales', 'EU');
+  check('2M0ABC MM0ABC GM3ABC', 'Scotland', 'EU');
+  check('2I0ABC GI3ABC', 'Northern Ireland', 'EU');
+  check('LX1ABC', 'Luxembourg', 'EU');
+  check('4O3A 4O/S59DGO', 'Montenegro', 'EU');
+  check('ER1AB', 'Moldova', 'EU');
+  check('T70A', 'San Marino', 'EU');
+  check('3A2ABC', 'Monaco', 'EU');
+  check('ZB2ABC', 'Gibraltar', 'EU');
+  check('HF0SNF 3Z3Z SP1ABC', 'Poland', 'EU');
+  check('5P5T OV1ABC', 'Denmark', 'EU');
+  check('7S7V 8S0ABC SM5ABC', 'Sweden', 'EU');
+  check('OP5Y OR6T OT4A', 'Belgium', 'EU');
+  check('CR5M CT1ABC CQ7ABC', 'Portugal', 'EU');
+  check('CR3ABC CT3ABC CQ9ABC CT9ABC', 'Madeira', 'AF');
+  check('CU3ABC CR8ABC', 'Azores', 'EU');
+  check('EA6ABC EB6ABC', 'Balearic Islands', 'EU');
+  check('EA8ABC EC8ABC AM8ABC', 'Canary Islands', 'AF');
+  check('SV9ABC SW9ABC J49ABC', 'Crete', 'EU');
+  check('OH0ABC OG0ABC', 'Aland Islands', 'EU');
+  check('UT5ABC U5WF', 'Ukraine', 'EU');
+  check('4L1ABC', 'Georgia', 'AS');
+  check('JY9ABC', 'Jordan', 'AS');
+  check('BM2ABC BU2ABC BX5AA', 'Taiwan', 'AS');
+  check('BG1ABC B1Z', 'China', 'AS');
+  check('VR2ABC', 'Hong Kong', 'AS');
+  check('4A1ABC 6D2X XE1ABC', 'Mexico', 'NA');
+  check('YI1ABC', 'Iraq', 'AS');
+  check('NP4A WP4X KP4AA', 'Puerto Rico', 'NA');
+  check('KH6ABC NH6ABC WH7ABC KH7ABC', 'Hawaii', 'OC');
+  check('KH7K', 'Kure Island', 'OC');
+  check('AL7ABC NL7ABC WL7ABC', 'Alaska', 'NA');
+  check('KG4ABC KG4A KC4ABC W1AW AA1A', 'United States', 'NA');
+  check('KG4AB', 'Guantanamo Bay', 'NA');
+  check('KC4USV KC4AAA', 'Antarctica', 'AN');
+  check('ZW5B PY2ABC', 'Brazil', 'SA');
+  check('9M6ABC', 'East Malaysia', 'OC');
+  check('9M2ABC', 'Malaysia', 'AS');
+  check('3DA0RU', 'Eswatini', 'AF');
+  check('3D2ABC', 'Fiji', 'OC');
+  check('UA8ABC R9ABC RX0ABC', 'Russia (Asiatic)', 'AS');
+  check('R3ABC U1ABC RA6ABC R1ABC', 'Russia', 'EU');
+  check('RA2FA R2FAB UA2KAA', 'Kaliningrad', 'EU');
+  it('R2A is Moscow, not Kaliningrad', () => assert.equal(lookupCall('R2ABC').country, 'Russia'));
+});
+
+describe('PREFIX_DB — completeness', () => {
+  // Series that ITU allocates to countries (2-character prefixes, without PJ, SS and VP, which are split between countries)
+  const ITU = `AA-AZ BA-BZ CA-CZ DA-DZ EA-EZ FA-FZ GA-GZ HA-HE HG-HV HW-HZ IA-IZ JA-JZ KA-KZ LA-LZ MA-MZ NA-NZ OA-OZ PA-PI PK-PM PP-PZ RA-RZ
+    SA-SR ST-SZ TA-TZ UA-UZ VA-VO VR VT-VZ WA-WZ XA-XZ YA-YZ ZA ZK-ZM ZP ZR-ZZ`;
+  it('every letter series has a country', () => {
+    const miss = [];
+    for(const item of ITU.split(/\s+/)) {
+      const [a, b = a] = item.split('-');
+      for(let c = a.charCodeAt(1); c <= b.charCodeAt(1); c++) {
+        const p = a[0] + String.fromCharCode(c);
+        if(lookupCall(p + '1AA').country === 'Unknown') miss.push(p);
+      }
+    }
+    assert.equal(miss.join(' '), '');
+  });
+  it('all callsigns of the crosscheck baseline are known', () => {
+    const calls = Object.keys(JSON.parse(fs.readFileSync('./crosscheck-baseline.json', 'utf8')).c);
+    assert.ok(calls.length > 1000);
+    assert.equal(calls.filter(c => lookupCall(c).country === 'Unknown').join(' '), '');
+  });
+  it('every entry has a name and a continent', () => {
+    const db = vm.runInContext('PREFIX_DB', ctx);
+    for(const [p, [country, cont]] of Object.entries(db)) assert.ok(/^[A-Z0-9]{1,4}$/.test(p) && country && /^(EU|AS|AF|NA|SA|OC|AN)$/.test(cont), p);
+  });
+});
+
+describe('QRB from 6-character locators', () => {
+  const near = (a, b, km, tol) => { const d = haversine(a, b); assert.ok(Math.abs(d - km) <= tol, `${a}–${b}: ${d} km, expected ${km}`); };
+  it('neighbours in the same square are not 0 km apart', () => near('JN76aa', 'JN76xx', 181, 1));
+  it('one subsquare north = 1/24°', () => near('JN76aa', 'JN76ab', 5, 1));
+  it('4-char locators still use the centre of the square', () => near('JN65', 'JN66', 111, 1));
+  it('mixed lengths', () => assert.ok(haversine('JN76', 'JN76aa') > 60));
+  it('parseADIF uses the full locators', () => {
+    const q = parseADIF('<EOH><CALL:5>S51AB<GRIDSQUARE:6>JN76xx<MY_GRIDSQUARE:6>JN76aa<EOR>', 'a.adi')[0];
+    assert.ok(Math.abs(q.qrb - 181) <= 1, String(q.qrb));
+  });
+  it('DISTANCE from the log still wins', () =>
+    assert.equal(parseADIF('<EOH><CALL:5>S51AB<DISTANCE:2>42<GRIDSQUARE:6>JN76xx<MY_GRIDSQUARE:6>JN76aa<EOR>', 'a.adi')[0].qrb, 42));
 });

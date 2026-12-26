@@ -19,6 +19,7 @@
 const fs   = require('fs');
 const path = require('path');
 const https = require('https');
+const { isUtf8 } = require('buffer');
 
 /* ─────────────────────────────────────────────────────────────────────────── */
 //  CLI argument parser
@@ -55,8 +56,10 @@ Options:
   --output=FILE       Output ADIF filename (default: input-buro.adi)
   --delay=MS          Delay between QRZ API calls in ms (default: 1200)
   --cache=FILE        Cache JSON path (default: .qrz-cache.json)
-  --include-unknown   Keep callsigns not found in QRZ database
+  --include-unknown   Keep callsigns not found in QRZ database (or not checked)
   --help              Show this help
+
+Exit code: 0 = done, 1 = error (no output file), 2 = some callsigns could not be checked
 
 Examples:
   node adif-qrz-filter.js vhf-contest.adi --username=S59ABC --password=secret
@@ -67,41 +70,69 @@ Examples:
 /* ─────────────────────────────────────────────────────────────────────────── */
 //  ADIF parser — extract header and records
 /* ─────────────────────────────────────────────────────────────────────────── */
+// End offset of an ADIF value that starts at `p` with declared length `n`.
+// Programs disagree on what the length counts: UTF-8 bytes or characters, CRLF as 2 or 1.
+// Pick the interpretation after which the next tag (or the end) really follows.
+function adifValueEnd(s, p, n){
+  const plain = p + n;
+  if(/^[\x20-\x7e]*$/.test(s.slice(p, plain))) return Math.min(plain, s.length);
+  const walk = (bytes, crlf1) => {
+    let i = p, c = 0;
+    while(c < n && i < s.length){
+      if(crlf1 && s[i] === '\r' && s[i+1] === '\n'){ i += 2; c++; continue; }
+      const cp = s.codePointAt(i), w = cp > 0xFFFF ? 2 : 1;
+      c += !bytes ? w : cp < 0x80 ? 1 : cp < 0x800 ? 2 : cp < 0x10000 ? 3 : 4;
+      i += w;
+    }
+    return {i, exact: c === n};
+  };
+  for(const [bytes, crlf1] of [[true,false],[false,false],[true,true],[false,true]]){
+    const {i, exact} = walk(bytes, crlf1);
+    if(!exact) continue;
+    let k = i;
+    while(k < s.length && /\s/.test(s[k])) k++;
+    if(k === s.length || s[k] === '<') return i;
+  }
+  return walk(true, false).i; // never reads further than the other interpretations
+}
+
+// Walks the ADIF tags in order, so that text inside a value is never taken for a tag.
+function* adifTags(s) {
+  const re = /<([^<>:]+)(?::(\d+)(?::[^<>]*)?)?>/g;
+  let m;
+  while ((m = re.exec(s)) !== null) {
+    const start = re.lastIndex;
+    const end = m[2] ? adifValueEnd(s, start, parseInt(m[2], 10)) : start;
+    re.lastIndex = end;
+    yield { name: m[1].trim().toUpperCase(), value: s.slice(start, end), end };
+  }
+}
+
 function parseAdif(text) {
-  // Normalise line endings
-  const src = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
-
-  // Find end-of-header
-  const eohMatch = src.match(/<EOH>/i);
+  // Line endings stay as they are: field lengths count them.
+  const eohMatch = text.match(/<EOH>/i);
   const headerEnd = eohMatch ? eohMatch.index + eohMatch[0].length : 0;
-  const header = src.slice(0, headerEnd);
-  const body   = src.slice(headerEnd);
+  const header = text.slice(0, headerEnd);
+  const body   = text.slice(headerEnd);
 
-  // Extract records by splitting on <EOR>
   const records = [];
-  const eorRe = /<EOR>/gi;
-  let m, lastIdx = 0;
-  while ((m = eorRe.exec(body)) !== null) {
-    const raw = body.slice(lastIdx, m.index + m[0].length).trim();
-    lastIdx = m.index + m[0].length;
-    if (!raw) continue;
-    const call = extractField(raw, 'CALL');
-    if (call) {
-      const qslVia = extractField(raw, 'QSL_VIA');
-      records.push({ call, qslVia, raw });
+  let from = 0, call = '', qslVia = '';
+  for (const { name, value, end } of adifTags(body)) {
+    if (name === 'CALL') call = value.trim().toUpperCase();
+    else if (name === 'QSL_VIA') qslVia = value.trim().toUpperCase();
+    else if (name === 'EOR') {
+      if (call) records.push({ call, qslVia, raw: body.slice(from, end).trim() });
+      from = end; call = qslVia = '';
     }
   }
-
   return { header, records };
 }
 
 function extractField(chunk, tag) {
-  // ADIF 3.1.7 allows optional type specifier: <TAG:len:TYPE>value
-  const match = chunk.match(new RegExp(`<${tag}:(\\d+)(?::[A-Z])?>`, 'i'));
-  if (!match) return '';
-  const len = parseInt(match[1], 10);
-  const start = match.index + match[0].length;
-  return chunk.slice(start, start + len).trim().toUpperCase();
+  for (const { name, value } of adifTags(chunk)) {
+    if (name === tag.toUpperCase()) return value.trim().toUpperCase();
+  }
+  return '';
 }
 
 /* ─────────────────────────────────────────────────────────────────────────── */
@@ -142,6 +173,9 @@ async function qrzLogin(username, password) {
   return key;
 }
 
+// The session key is no longer valid: every further query would fail in the same way.
+class SessionError extends Error {}
+
 async function qrzLookup(sessionKey, callsign) {
   const url = `https://xmldata.qrz.com/xml/current/?s=${encodeURIComponent(sessionKey)};callsign=${encodeURIComponent(callsign)}`;
   const xml = await httpsGet(url);
@@ -150,8 +184,10 @@ async function qrzLookup(sessionKey, callsign) {
     if (/not found|no dx/i.test(error)) {
       return { found: false, call: callsign };
     }
+    if (/session|not logged in/i.test(error)) throw new SessionError(error);
     throw new Error(error);
   }
+  if (!/<Callsign>/i.test(xml)) throw new Error('Unexpected answer from QRZ.com');
   return {
     found: true,
     call: callsign,
@@ -234,6 +270,86 @@ function saveCache(file, cache) {
 }
 
 /* ─────────────────────────────────────────────────────────────────────────── */
+//  Lookups
+/* ─────────────────────────────────────────────────────────────────────────── */
+const MAX_TRIES = 3;          // per callsign, for network and server errors
+const MAX_FAILED_IN_ROW = 3;  // then QRZ.com is taken as unavailable
+
+// Queries the calls that are not cached yet and stores the answers in `cache`.
+// Returns the calls that could not be checked; they are not cached, so the next run asks again.
+// Throws when going on makes no sense (session cannot be renewed, QRZ.com unavailable).
+async function lookupAll({ calls, cache, lookup, login, delayMs, sleep, log }) {
+  const failed = [];
+  let cachedHits = 0, failedInRow = 0;
+
+  for (const [i, call] of calls.entries()) {
+    const line = text => log(`[${i + 1}/${calls.length}] ${call.padEnd(12)} — ${text}`);
+    if (cache[call]) {
+      cachedHits++;
+      line(`cached (${statusOf(cache[call])})`);
+      continue;
+    }
+
+    let info = null, renewed = false;
+    for (let attempt = 1; !info; attempt++) {
+      try {
+        info = await lookup(call);
+      } catch (err) {
+        if (err instanceof SessionError) {
+          if (!login || renewed) {
+            throw new Error(`QRZ session is not valid (${err.message}). ` + (login
+              ? 'Logging in again did not help.'
+              : 'Run again with a new --key, or with --username and --password.'));
+          }
+          line('session expired, logging in again');
+          await login();
+          renewed = true;
+          continue;
+        }
+        if (attempt >= MAX_TRIES) {
+          line(`NOT CHECKED: ${err.message}`);
+          failed.push(call);
+          if (++failedInRow >= MAX_FAILED_IN_ROW) {
+            throw new Error(`QRZ.com does not answer properly (${err.message}).`);
+          }
+          break;
+        }
+        await sleep(delayMs * 2 ** attempt);
+      }
+    }
+
+    if (info) {
+      failedInRow = 0;
+      cache[call] = {
+        ts: Date.now(),
+        found: info.found,
+        buro: info.found && usesQslBuro(info.qslmgr),
+        qslmgr: info.qslmgr || '',
+      };
+      line(`${statusOf(cache[call])}  ${(info.qslmgr || '').replace(/\s+/g, ' ').slice(0, 40)}`);
+    }
+    // Rate limit pause (skip after last item)
+    if (i < calls.length - 1) await sleep(delayMs);
+  }
+  return { failed, cachedHits };
+}
+
+function statusOf(entry) {
+  return !entry.found ? 'NOT-FOUND' : entry.buro ? 'BURO' : 'NO-BURO';
+}
+
+// Why a record is kept: 'call', 'manager', 'unknown' (only with --include-unknown) or '' = discard.
+// Decided from the cache on every run, so the option also works for cached callsigns.
+function keepReason(record, cache, includeUnknown) {
+  const own = cache[record.call];
+  const mgr = record.qslVia ? cache[record.qslVia] : null;
+  if (own && own.found && own.buro) return 'call';
+  if (mgr && mgr.found && mgr.buro) return 'manager';
+  if (includeUnknown && !(own && own.found)) return 'unknown';
+  return '';
+}
+
+/* ─────────────────────────────────────────────────────────────────────────── */
 //  Main
 /* ─────────────────────────────────────────────────────────────────────────── */
 async function main() {
@@ -265,20 +381,26 @@ async function main() {
 
   // QRZ session key
   let sessionKey = args.key;
+  const login = args.username && args.password
+    ? async () => { sessionKey = await qrzLogin(args.username, args.password); }
+    : null;
   if (!sessionKey) {
-    if (!args.username || !args.password) {
+    if (!login) {
       console.error('Error: provide --key or both --username and --password for QRZ.com');
       printHelp();
       process.exit(1);
     }
     console.log('Logging into QRZ.com…');
-    sessionKey = await qrzLogin(args.username, args.password);
+    await login();
     console.log('Session established.\n');
   }
 
   // Parse ADIF
   console.log(`Parsing ${path.basename(inputFile)}…`);
-  const srcText = fs.readFileSync(inputFile, 'utf-8');
+  // Older programs write Latin-1; reading it as UTF-8 would damage the text and the field lengths.
+  const srcBytes = fs.readFileSync(inputFile);
+  const encoding = isUtf8(srcBytes) ? 'utf8' : 'latin1';
+  const srcText = srcBytes.toString(encoding);
   const { header, records } = parseAdif(srcText);
   const totalQsos = records.length;
   const uniqueCalls = [...new Set(records.map(r => r.call))];
@@ -300,81 +422,51 @@ async function main() {
   const cache = loadCache(cacheFile);
 
   // Query QRZ (primary calls + any QSL manager calls)
-  const buroMap = new Map(); // call -> boolean
   const total = allCallsToQuery.length;
-  let processed = 0;
-  let cachedHits = 0;
-
-  const sleep = ms => new Promise(r => setTimeout(r, ms));
-
-  for (const call of allCallsToQuery) {
-    const cached = cache[call];
-    if (cached) {
-      buroMap.set(call, cached.buro);
-      cachedHits++;
-      processed++;
-      console.log(`[${processed}/${total}] ${call.padEnd(12)} — cached (${cached.buro ? 'BURO' : 'NO-BURO'})`);
-      continue;
-    }
-
-    try {
-      const info = await qrzLookup(sessionKey, call);
-      const buro = info.found ? usesQslBuro(info.qslmgr) : false;
-      const qslmgrShort = (info.qslmgr || '').replace(/\s+/g, ' ').slice(0, 40);
-
-      cache[call] = {
-        ts: Date.now(),
-        found: info.found,
-        buro,
-        qslmgr: info.qslmgr || '',
-      };
-
-      buroMap.set(call, info.found ? buro : includeUnknown);
-      processed++;
-      const status = info.found
-        ? (buro ? 'BURO' : 'NO-BURO')
-        : (includeUnknown ? 'NOT-FOUND (kept)' : 'NOT-FOUND (skipped)');
-      console.log(`[${processed}/${total}] ${call.padEnd(12)} — ${status}  ${qslmgrShort}`);
-    } catch (err) {
-      console.error(`[${processed + 1}/${total}] ${call.padEnd(12)} — ERROR: ${err.message}`);
-      buroMap.set(call, includeUnknown);
-      processed++;
-    }
-
-    // Rate limit pause (skip after last item)
-    if (processed < total) await sleep(delayMs);
-  }
-
-  // Save cache
+  let failed, cachedHits;
   try {
-    saveCache(cacheFile, cache);
-    console.log(`\nCache saved to ${cacheFile}\n`);
+    ({ failed, cachedHits } = await lookupAll({
+      calls: allCallsToQuery,
+      cache,
+      lookup: call => qrzLookup(sessionKey, call),
+      login,
+      delayMs,
+      sleep: ms => new Promise(r => setTimeout(r, ms)),
+      log: console.log,
+    }));
   } catch (err) {
-    console.error(`Warning: could not save cache to ${cacheFile}: ${err.message}\n`);
+    throw new Error(`${err.message}\nNo output file was written. Callsigns checked so far are cached; the next run continues from there.`);
+  } finally {
+    // Save cache, also after an error
+    try {
+      saveCache(cacheFile, cache);
+      console.log(`\nCache saved to ${cacheFile}\n`);
+    } catch (err) {
+      console.error(`Warning: could not save cache to ${cacheFile}: ${err.message}\n`);
+    }
   }
 
   // Filter records: keep if the station itself OR its QSL manager accepts BURO
   const kept = [];
   const discarded = [];
-  let viaManagerCount = 0;
+  const reasons = { call: 0, manager: 0, unknown: 0 };
 
   for (const r of records) {
-    const callBuro = buroMap.get(r.call);
-    const mgrBuro = r.qslVia ? buroMap.get(r.qslVia) : false;
-    if (callBuro || mgrBuro) {
+    const reason = keepReason(r, cache, includeUnknown);
+    if (reason) {
       kept.push(r);
-      if (!callBuro && mgrBuro) viaManagerCount++;
+      reasons[reason]++;
     } else {
       discarded.push(r);
     }
   }
 
-  // Build output ADIF
-  const outText = header + '\n' + kept.map(r => r.raw).join('\n') + (kept.length ? '\n' : '');
-  fs.writeFileSync(outputFile, outText);
+  // Build output ADIF with the line endings of the input
+  const eol = srcText.includes('\r\n') ? '\r\n' : '\n';
+  const outText = [header, ...kept.map(r => r.raw)].filter(Boolean).join(eol) + eol;
+  fs.writeFileSync(outputFile, outText, encoding);
 
   // Summary
-  const buroCount = kept.length;
   const nonBuroCount = discarded.length;
   const notFound = uniqueCalls.filter(c => cache[c] && !cache[c].found).length;
 
@@ -384,10 +476,13 @@ async function main() {
   console.log(`  Total QSOs          : ${totalQsos}`);
   console.log(`  Unique calls queried: ${total}`);
   console.log(`  Cache hits          : ${cachedHits}`);
-  console.log(`  BURO QSOs kept      : ${buroCount}`);
-  console.log(`    Direct BURO       : ${buroCount - viaManagerCount}`);
-  if (viaManagerCount > 0) {
-    console.log(`    Via QSL manager   : ${viaManagerCount}`);
+  console.log(`  QSOs kept           : ${kept.length}`);
+  console.log(`    Direct BURO       : ${reasons.call}`);
+  if (reasons.manager > 0) {
+    console.log(`    Via QSL manager   : ${reasons.manager}`);
+  }
+  if (reasons.unknown > 0) {
+    console.log(`    Unknown (kept)    : ${reasons.unknown}`);
   }
   console.log(`  Non-BURO discarded  : ${nonBuroCount}`);
   if (notFound > 0) {
@@ -395,6 +490,12 @@ async function main() {
   }
   console.log(`\n  Output written to   : ${outputFile}`);
   console.log('═══════════════════════════════════════\n');
+
+  if (failed.length) {
+    console.error(`Warning: ${failed.length} callsign(s) could not be checked: ${failed.join(', ')}`);
+    console.error(`Their QSOs ${includeUnknown ? 'were kept' : 'are missing from the output unless their QSL manager accepts BURO'}. Run the same command again to check only these.`);
+    process.exitCode = 2;
+  }
 }
 
 main().catch(err => {
