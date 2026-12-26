@@ -177,4 +177,4 @@ Si našel napako? [Odpri prijavo](https://github.com/s56oa/HamLogTools/issues), 
 
 ## Licenca
 
-[MIT](LICENSE)
+[MIT](https://github.com/s56oa/HamLogTools/blob/main/LICENSE)
