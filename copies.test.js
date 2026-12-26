@@ -174,6 +174,15 @@ describe('the same file is read the same way', () => {
     });
   }
 
+  it('ADIF — no wrong length loses a record', () => {
+    for (const sep of ['', '\n', '\r\n', '\r\n\r\n', ' ']) for (const text of ['abc', 'abš']) for (let extra = 1; extra <= 120; extra++) {
+      const adi = `<EOH><CALL:6>DL1ABC<BAND:2>2m<COMMENT:${Buffer.byteLength(text) + extra}>${text}<EOR>${sep}<CALL:5>S51AA<BAND:2>2m<EOR>${sep}<QSO_DATE:8>20260905<CALL:5>S52CC<BAND:4>70cm<EOR>${sep}`;
+      const what = `${JSON.stringify(sep)} ${text}+${extra}`;
+      for (const f of [STATS, MERGE, CAB]) assert.equal([...pages[f]('parseADIF')(adi, 'a')].map(q => q.call + q.band).join(), 'DL1ABC2m,S51AA2m,S52CC70cm', `${f} ${what}`);
+      assert.equal([...pages[QRZ]('parseAdif')(adi).records].map(q => q.call).join(), 'DL1ABC,S51AA,S52CC', `${QRZ} ${what}`);
+    }
+  });
+
   it('ADIF — fields after <EOR> in a comment are kept', () => {
     const adi = '<EOH><CALL:6>DL1ABC<COMMENT:9>a <EOR> b<BAND:2>2m<NAME:3>Jan<EOR>';
     for (const f of [MERGE, CAB]) { const q = pages[f]('parseADIF')(adi, 'a')[0]; assert.equal([q.band, q.fields.NAME].join(), '2m,Jan', f); }

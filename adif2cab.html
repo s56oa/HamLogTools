@@ -196,7 +196,7 @@ td.editing{background:rgba(77,157,224,.1)!important;outline:1px solid var(--acce
 
 <header>
   <div class="logo">S56OA ADIF<span class="arr">→</span>CAB<span class="fmt"> converter</span></div>
-  <span class="version">v1.19</span>
+  <span class="version">v1.19.1</span>
   <div class="stats-bar" id="statsBar" style="display:none">
     <div class="stat"><span class="stat-val" id="sSrc">0</span><span data-i18n="statFiles">datotek</span></div>
     <div class="stat"><span class="stat-val" id="sQso">0</span>QSO</div>
@@ -565,12 +565,15 @@ function cabModeBadge(cm){
 // Pick the interpretation after which the next tag (or the end) really follows.
 function adifValueEnd(s, p, n){
   const plain = p + n;
-  // <EOR> may be part of the text, but only if a tag follows the value.
-  // Otherwise the length is wrong: stop there and do not swallow the next records.
+  // <EOR> may be part of the text. It is not when the length is wrong and the value
+  // would run into the next record: then stop there, so that no record is lost.
   const checked = end => {
-    const eor = s.slice(p, end + 4).search(/<EOR>/i), next = /\s*</y;
-    next.lastIndex = end;
-    return eor < 0 || next.test(s) ? end : p + eor;
+    const eor = s.slice(p, end + 4).search(/<EOR>/i);
+    if(eor < 0) return end;
+    const rest = s.slice(p + eor + 5, end), after = s.slice(end);
+    const isText = /^\s*</.test(after) && !/<\w+:\d/.test(rest)
+      && (rest.trim() || !/<CALL:/i.test(after.slice(0, after.search(/<EOR>/i) + 1)));
+    return isText ? end : p + eor;
   };
   if(/^[\x20-\x7e]*$/.test(s.slice(p, plain))) return checked(Math.min(plain, s.length));
   const walk = (bytes, crlf1) => {
@@ -1106,7 +1109,7 @@ function exportCAB(){
   if(email) lines.push(`EMAIL: ${email}`);
   const soapbox = document.getElementById('hfSoapbox').value.trim();
   if(soapbox) lines.push(`SOAPBOX: ${soapbox}`);
-  lines.push('CREATED-BY: ADIF-Cabrillo Converter v1.19');
+  lines.push('CREATED-BY: ADIF-Cabrillo Converter v1.19.1');
   lines.push('');
 
   pool.forEach(q => lines.push(buildQSOLine(q, contest, myCall, exchSentDefault)));
