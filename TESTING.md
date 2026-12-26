@@ -19,6 +19,7 @@ All tests run in Node.js using the built-in `node:test` runner — no external d
 | `adif2cab.test.js` | `adif2cab.html` | 294 | 40 |
 | `edi-validator.test.js` | `edi-validator.html` | 129 | 24 |
 | `release.test.js` | all / vsa | 13 | 2 |
+| `ui.test.js` | all / vsa | 25 | 7 |
 
 The sections below document each test file in detail.
 
@@ -36,6 +37,7 @@ node --test --test-reporter=spec adif-stats.test.js
 node --test --test-reporter=spec adif2cab.test.js
 node --test --test-reporter=spec edi-validator.test.js
 node --test --test-reporter=spec release.test.js
+node --test --test-reporter=spec ui.test.js
 
 node --test   # all / vsi
 ```
@@ -210,6 +212,7 @@ Vsi testi tečejo v Node.js z vgrajenim izvajalcem `node:test` — brez zunanjih
 | `adif2cab.test.js` | `adif2cab.html` | 294 | 40 |
 | `edi-validator.test.js` | `edi-validator.html` | 129 | 24 |
 | `release.test.js` | all / vsa | 13 | 2 |
+| `ui.test.js` | all / vsa | 25 | 7 |
 
 Spodnji razdelki dokumentirajo vsako testno datoteko podrobno.
 
@@ -227,6 +230,7 @@ node --test --test-reporter=spec adif-stats.test.js
 node --test --test-reporter=spec adif2cab.test.js
 node --test --test-reporter=spec edi-validator.test.js
 node --test --test-reporter=spec release.test.js
+node --test --test-reporter=spec ui.test.js
 
 node --test   # all / vsi
 ```
@@ -872,6 +876,19 @@ Verifies i18n key symmetry between SL and EN translations.
 - All SL keys present in EN (no orphaned SL-only translations).
 - All EN keys present in SL (no orphaned EN-only translations).
 - SL and EN have the same total number of keys.
+
+---
+
+## `ui.test.js` — 25 tests · 7 groups
+
+Runs the page scripts against a small fake DOM in which events bubble to the document.
+
+- **Dropped files** — loaded exactly once, on the drop area and anywhere on the page.
+- **Very large logs** — 200,000 QSOs do not overflow the stack.
+- **Editing** — a new locator, band or mode removes or recalculates the data that belonged to the old value.
+- **Language** — the validator translates findings that are already shown.
+- **Exported report** — no controls that need a script.
+- **Logger** — no translation keys in the table header; the service worker opens the saved page without signal.
 
 ---
 
@@ -2051,6 +2068,19 @@ Preverja simetričnost i18n ključev med SL in EN prevodi.
 - Vsi SL ključi prisotni v EN (brez osamelih SL-only prevodov).
 - Vsi EN ključi prisotni v SL (brez osamelih EN-only prevodov).
 - SL in EN imata enako skupno število ključev.
+
+---
+
+## `ui.test.js` — 25 testov · 7 skupin
+
+Skripte strani tečejo z majhno imitacijo DOM, v kateri se dogodki širijo do dokumenta.
+
+- **Spuščene datoteke** — naložijo se natanko enkrat, na označenem polju in kjerkoli na strani.
+- **Zelo veliki dnevniki** — 200.000 zvez ne prekorači sklada.
+- **Urejanje** — nov lokator, pas ali način odstrani ali preračuna podatke stare vrednosti.
+- **Jezik** — validator prevede že izpisane ugotovitve.
+- **Izvoženo poročilo** — brez gumbov, ki potrebujejo skripto.
+- **Logger** — v glavi tabele ni ključev prevodov; service worker brez signala odpre shranjeno stran.
 
 ---
 

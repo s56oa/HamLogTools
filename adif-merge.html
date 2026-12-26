@@ -202,13 +202,17 @@ td.editing{background:rgba(77,157,224,.1)!important;outline:1px solid var(--acce
 }
 #toast.show{transform:translateY(0);opacity:1}
 #toast.err{border-color:var(--danger);color:var(--danger)}
+@media(max-width:700px){
+  header{flex-wrap:wrap}
+  .stats-bar{order:3;width:100%;margin-left:0;flex-wrap:wrap;gap:.5rem 1.2rem}
+}
 </style>
 </head>
 <body>
 
 <header>
   <div class="logo">S56OA ADIF<span class="arr">⊕</span>Merge<span class="fmt"> tool</span></div>
-  <span class="version">v1.18</span>
+  <span class="version">v1.19</span>
   <div class="stats-bar" id="statsBar" style="display:none">
     <div class="stat"><span class="stat-val" id="sSrc">0</span><span data-i18n="statFiles">datotek</span></div>
     <div class="stat"><span class="stat-val" id="sQso">0</span>QSO</div>
@@ -472,7 +476,7 @@ function handleFiles(files){
         const qsos = parseADIF(e.target.result, f.name);
         const color = FILE_COLORS[_sources.length % FILE_COLORS.length];
         _sources.push({name: f.name, color});
-        _all.push(...qsos);
+        for(const q of qsos) _all.push(q); // a spread overflows the stack with very large logs
       } catch(err){
         showToast(t('errAdif') + ': ' + f.name, true);
       }
@@ -734,11 +738,17 @@ function commitEdit(){
 
     } else if(field === 'band'){
       if(!v){ showToast(t('errBand'), true); }
-      else { qso.band = v.toLowerCase(); qso.fields.BAND = qso.band; }
+      else if(v.toLowerCase() !== qso.band){
+        qso.band = v.toLowerCase(); qso.fields.BAND = qso.band;
+        delete qso.fields.FREQ; // belongs to the old band
+      }
 
     } else if(field === 'mode'){
-      qso.mode = v.toUpperCase();
-      qso.fields.MODE = qso.mode;
+      if(v.toUpperCase() !== qso.mode){
+        qso.mode = v.toUpperCase();
+        qso.fields.MODE = qso.mode;
+        delete qso.fields.SUBMODE; // belongs to the old mode
+      }
 
     } else if(field === 'rstS'){
       qso.rstS = v; qso.fields.RST_SENT = v;
@@ -747,7 +757,7 @@ function commitEdit(){
       qso.rstR = v; qso.fields.RST_RCVD = v;
 
     } else if(field === 'grid'){
-      const uc = v.toUpperCase();
+      const uc = v.toUpperCase(), before = qso.grid;
       if(!v || /^[A-R]{2}[0-9]{2}([A-X]{2}([0-9]{2})?)?$/i.test(uc)){
         qso.grid = uc.length >= 6 ? uc.slice(0,4) + uc.slice(4).toLowerCase() : uc;
         qso.fields.GRIDSQUARE = qso.grid;
@@ -756,6 +766,7 @@ function commitEdit(){
         qso.fields.GRIDSQUARE = '';
         if(v) showToast(t('errGrid'), true);
       }
+      if(qso.grid.toUpperCase() !== (before||'').toUpperCase()) delete qso.fields.DISTANCE; // belongs to the old locator
     }
 
     if(affectsKey){
@@ -956,18 +967,15 @@ function resetApp(){
 const dropArea = document.getElementById('dropArea');
 dropArea.addEventListener('dragover', e => { e.preventDefault(); dropArea.classList.add('drag'); });
 dropArea.addEventListener('dragleave', () => dropArea.classList.remove('drag'));
-dropArea.addEventListener('drop', e => {
-  e.preventDefault(); dropArea.classList.remove('drag');
-  handleFiles(e.dataTransfer.files);
-});
+dropArea.addEventListener('drop', () => dropArea.classList.remove('drag')); // the file itself is taken below
 document.getElementById('fileInput').addEventListener('change', e => handleFiles(e.target.files));
 
-// Allow drop anywhere once loaded
+// One place takes dropped files, on the start screen and later
 document.addEventListener('dragover', e => { if(Array.from(e.dataTransfer.types).includes('Files')) e.preventDefault(); });
 document.addEventListener('drop', e => {
   if(!e.dataTransfer.files.length) return;
   e.preventDefault();
-  if(document.getElementById('app').style.display !== 'none') handleFiles(e.dataTransfer.files);
+  handleFiles(e.dataTransfer.files);
 });
 
 // ════════════════════════════════════════

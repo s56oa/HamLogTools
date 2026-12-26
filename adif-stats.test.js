@@ -26,6 +26,7 @@ const ctx = vm.createContext({
     getElementById:()=> makeMockEl(),
     documentElement:{ dataset:{}, lang:'' },
     styleSheets:[],
+    addEventListener(){},
   },
   URL:{ createObjectURL:()=>'blob:x', revokeObjectURL:()=>{} },
   Blob: class Blob { constructor(p){ this._parts=p; } },

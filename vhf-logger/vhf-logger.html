@@ -339,7 +339,7 @@ tr:hover td{background:rgba(77,157,224,.04)}
 
 <header>
   <div class="logo">S56OA VHF<span class="icon">◉</span>Logger</div>
-  <span class="version">v1.18</span>
+  <span class="version">v1.19</span>
   <div class="hdr-info" id="hdrInfo"></div>
   <div class="lang-wrap">
     <button class="theme-btn" id="btnTheme" onclick="toggleTheme()" aria-label="Preklopi temo / Toggle theme">☀</button>
@@ -668,7 +668,7 @@ sl:{
   noLogsSub:'Klikni "+ Nov dnevnik" za začetek.',
   baseLineShort:'Baseline: ${n}',
   thNr:'#',thCall:'Klicni znak',thWwl:'WWL',thMode:'Način',thBand:'Pas',
-  thRst:'RST',thNrQ:'Nr',thKm:'km',thBrg:'°',thUtc:'UTC',thDel:'',
+  thRst:'RST',thNrQ:'Nr',thKm:'km',thBrg:'°',thUtc:'UTC',
   xhHist:'Hist.:',xhSim:'Podoben:',xhNone:'Ni v bazi',
   btnCont:'▶ Nadaljuj',btnDel:'✕',
   btnSaveEdit:'✓ Shrani popravek',
@@ -772,7 +772,7 @@ en:{
   noLogsSub:'Click "+ New log" to begin.',
   baseLineShort:'Baseline: ${n}',
   thNr:'#',thCall:'Callsign',thWwl:'WWL',thMode:'Mode',thBand:'Band',
-  thRst:'RST',thNrQ:'Nr',thKm:'km',thBrg:'°',thUtc:'UTC',thDel:'',
+  thRst:'RST',thNrQ:'Nr',thKm:'km',thBrg:'°',thUtc:'UTC',
   xhHist:'Hist.:',xhSim:'Similar:',xhNone:'Not in DB',
   btnCont:'▶ Resume',btnDel:'✕',
   btnSaveEdit:'✓ Save correction',
@@ -1712,7 +1712,7 @@ function renderTable(){
   document.getElementById('tHead').innerHTML=
     `<th>${t('thNr')}</th><th>${t('thCall')}</th><th>${t('thWwl')}</th>`+
     `<th>${t('thMode')}</th><th>${t('thBand')}</th><th>${t('thKm')}</th>`+
-    `<th>${t('thBrg')}</th><th>${t('thRst')}</th><th>${t('thNrQ')}</th><th>${t('thUtc')}</th><th>${t('thDel')}</th>`;
+    `<th>${t('thBrg')}</th><th>${t('thRst')}</th><th>${t('thNrQ')}</th><th>${t('thUtc')}</th><th></th>`;
 
   document.getElementById('tBody').innerHTML=rows.map(q=>{
     const isEditing=_editingQso&&_editingQso._id===q._id;

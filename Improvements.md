@@ -232,6 +232,7 @@ Skripta agregira vse CSV-je z enako težo ne glede na starost tekmovanja. Sinhro
 | `adif-stats.test.js` | 240 | Dobra — DXCC, statistike, SVG, i18n |
 | `adif2cab.test.js` | 294 | Dobra — Cabrillo logika, izmenjave, i18n |
 | `release.test.js` | 13 | Ujemanje različic, service worker |
+| `ui.test.js` | 25 | Dogodki strani: spuščanje datotek, urejanje, jezik, delo brez signala |
 | `edi-validator.test.js` | 129 | Dobra — spec validacija, per-QSO preverbe, i18n |
 
 Za vsako novo funkcionalnost iz zgornjih predlogov je treba dodati teste pred integracijo.

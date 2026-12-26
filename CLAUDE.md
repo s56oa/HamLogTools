@@ -232,6 +232,16 @@ Node.js CLI, no external deps. `usesQslBuro()`: 14 exclusion + 3 inclusion regex
 
 ---
 
+## Shared UI behaviour
+
+- Exactly one handler loads a dropped file: the one on `document`. The drop area only removes its highlight; a second `handleFiles()` there loads everything twice.
+- An inline edit must also remove or recalculate what belonged to the old value (`DISTANCE`, `FREQ`, `SUBMODE`, `dist`).
+- Append QSOs with a loop, not `push(...qsos)`: the spread overflows the stack with very large logs.
+
+**Tests:** `ui.test.js` — 25 tests, 7 groups; runs the page scripts against a small fake DOM with bubbling events.
+
+---
+
 ## Adding a New Tool
 
 Follow the single-file pattern. Reuse `:root` CSS palette, `showToast()` / `dl()`, `t(key)` I18N, `htmlEsc()` for all innerHTML.
