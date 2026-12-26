@@ -178,10 +178,14 @@ Col 8 = received exchange (empty). Col 10 = QSO-Points (whole km + 1); **0 for d
 - `deleteQso()` calls `cancelEdit()` first if the deleted QSO is being edited.
 - `_editingExisting=true` while `editSessionSetup()` open; `startSession()` updates `_current` in-place; `cancelSetup()` returns to logger, not home.
 - `removeBandRow()` guards against removing a band that has QSOs when `_editingExisting`.
-- `_manualTime = {date:'YYYYMMDD', time:'HHMM'} | null` — read by `logQso()`.
+- `_manualTime = {date:'YYYYMMDD', time:'HHMM'} | null` — read by `logQso()`. `_manualOn` = field is shown; on with an invalid entry (`_manualTime===null`) blocks logging. Times go through `parseHHMM()`, the UTC day through `dateForTime()` (never in the future).
+- `_preEdit` holds mode/RST from before an edit; `resetForm()` restores them.
+- `checkBands()` guards setup: each band once, no band missing that has QSOs.
+- `validateBackup()` also coerces QSO field types and restricts band names; anything put in `innerHTML` still goes through `htmlEsc()`, and values reach `onclick` only via `data-*`.
+- `sw.js` may touch only caches named `vhf-logger-*` (the origin is shared with other projects). Bump `CACHE` whenever app files change.
 - `_exportingSession` — set by `_showExportFor()` so `exportAllZip()` targets the correct session from home screen.
 
-**Tests:** `vhf-logger/vhf-logger.test.js` — 280 tests, 27 groups (`baseCall`, `normBand`, `locToLatLon`, `haversine`, `calcBearing`, `levenshtein`, `isDupe`, `recalcDupes`, `buildEdi`, `lookupCall`, `computeLogStats`, `toAscii`, `exportSlug`, `computeXFlags`, `sessionEdit`, `parseEdiForImport`, `makeZip`, `bandColors`, `manualTime`, `backup`, `I18N`).
+**Tests:** `vhf-logger/vhf-logger.test.js` — 333 tests, 34 groups (`baseCall`, `normBand`, `locToLatLon`, `haversine`, `calcBearing`, `levenshtein`, `isDupe`, `recalcDupes`, `buildEdi`, `lookupCall`, `computeLogStats`, `toAscii`, `exportSlug`, `computeXFlags`, `sessionEdit`, `parseEdiForImport`, `makeZip`, `bandColors`, `manualTime`, `backup`, `I18N`).
 
 ---
 

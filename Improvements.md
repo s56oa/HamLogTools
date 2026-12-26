@@ -228,7 +228,7 @@ Skripta agregira vse CSV-je z enako težo ne glede na starost tekmovanja. Sinhro
 | `edi-crosscheck.test.js` | 110 | Osnovna — pokrita algoritem, render/UI ne |
 | `adif-merge.test.js` | 128 | Dobra — razčlenjevanje, dedup, izvoz, i18n |
 | `adif-qrz-filter.test.js` | 48 | Dobra za logiko; API mock ni realen |
-| `vhf-logger/vhf-logger.test.js` | 280 | Dobra — jedro, backup, EDI uvoz/izvoz, i18n |
+| `vhf-logger/vhf-logger.test.js` | 333 | Dobra — jedro, backup, EDI uvoz/izvoz, i18n |
 | `adif-stats.test.js` | 183 | Dobra — DXCC, statistike, SVG, i18n |
 | `adif2cab.test.js` | 206 | Dobra — Cabrillo logika, izmenjave, i18n |
 | `edi-validator.test.js` | 129 | Dobra — spec validacija, per-QSO preverbe, i18n |

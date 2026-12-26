@@ -14,7 +14,7 @@ All tests run in Node.js using the built-in `node:test` runner — no external d
 | `edi-crosscheck.test.js` | `edi-crosscheck.html` | 110 | 13 |
 | `adif-merge.test.js` | `adif-merge.html` | 128 | 23 |
 | `adif-qrz-filter.test.js` | `adif-qrz-filter.js` | 48 | 4 |
-| `vhf-logger/vhf-logger.test.js` | `vhf-logger/vhf-logger.html` | 280 | 27 |
+| `vhf-logger/vhf-logger.test.js` | `vhf-logger/vhf-logger.html` | 333 | 34 |
 | `adif-stats.test.js` | `adif-stats.html` | 183 | 28 |
 | `adif2cab.test.js` | `adif2cab.html` | 206 | 32 |
 | `edi-validator.test.js` | `edi-validator.html` | 129 | 24 |
@@ -201,7 +201,7 @@ Vsi testi tečejo v Node.js z vgrajenim izvajalcem `node:test` — brez zunanjih
 | `edi-crosscheck.test.js` | `edi-crosscheck.html` | 110 | 13 |
 | `adif-merge.test.js` | `adif-merge.html` | 128 | 23 |
 | `adif-qrz-filter.test.js` | `adif-qrz-filter.js` | 48 | 4 |
-| `vhf-logger/vhf-logger.test.js` | `vhf-logger/vhf-logger.html` | 280 | 27 |
+| `vhf-logger/vhf-logger.test.js` | `vhf-logger/vhf-logger.html` | 333 | 34 |
 | `adif-stats.test.js` | `adif-stats.html` | 183 | 28 |
 | `adif2cab.test.js` | `adif2cab.html` | 206 | 32 |
 | `edi-validator.test.js` | `edi-validator.html` | 129 | 24 |
@@ -645,7 +645,7 @@ The CLI tool is evaluated inside a `node:vm` context that stubs `fs`, `https`, `
 
 ---
 
-## `vhf-logger/vhf-logger.test.js` — 280 tests · 27 groups
+## `vhf-logger/vhf-logger.test.js` — 333 tests · 34 groups
 
 Covers the pure logic of `vhf-logger/vhf-logger.html`: callsign normalization, band mapping, geo utilities, dupe detection, dupe recalculation, EDI build (spec-compliant scoring + 7-bit ASCII enforcement), crosscheck lookup, headline stats aggregation, filename slug building, crosscheck flags, EDI import parsing, ZIP generation, band colors, manual time state, and backup/restore validation.
 
@@ -1812,7 +1812,7 @@ CLI orodje se izvede znotraj konteksta `node:vm`, ki nadomesti `fs`, `https`, `p
 
 ---
 
-## `vhf-logger/vhf-logger.test.js` — 280 testov · 27 skupin
+## `vhf-logger/vhf-logger.test.js` — 333 testov · 34 skupin
 
 Pokriva čisto logiko `vhf-logger/vhf-logger.html`: normalizacijo klicnih znakov, mapiranje pasov, geo pomožnike, zaznavanje duplikatov, preračun duplikatov, gradnjo EDI (spec-skladno točkanje + prisila 7-bit ASCII), crosscheck poizvedbe, agregacijo vrhnjih statistik, gradnjo sluga imena datoteke, crosscheck zastavice, razčlenjevanje uvoza EDI, generiranje ZIP, barve pasov, stanje ročnega časa in validacijo backup/obnovi.
 

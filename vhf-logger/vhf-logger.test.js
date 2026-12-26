@@ -1582,3 +1582,176 @@ describe('own locator change and old logs', () => {
     assert.equal(bad, '');
   });
 });
+
+// ═════════════════════════════════════════════════════════════════════════════
+//  Input safety: power, cleared locator, times, edit leftovers, bands, backup, SW
+// ═════════════════════════════════════════════════════════════════════════════
+
+const openLog = (qsos = [], extra = {}) => {
+  const store = makeStore({ [KEY]: JSON.stringify([{ ...sess('a', qsos), ...extra }]) });
+  const T = openTab(store);
+  T.run(`resumeSession('a')`);
+  T.set = (id, v) => { T.run(`document.getElementById('${id}')`); T.els[id].value = v; };
+  T.edit = (id, fields = {}) => {
+    T.run(`editQso('${id}')`);
+    for (const [k, v] of Object.entries(fields)) T.set(k, v);
+    T.run('logQso()');
+  };
+  T.qsos = () => stored(store)[0].qsos;
+  return T;
+};
+
+describe('transmit power', () => {
+  for (const [v, want] of [['0.5', 0.5], ['0,5', 0.5], ['25', 25], ['1500', 1500], ['', 100], ['0', 100], ['-5', 100], ['abc', 100]])
+    it(`"${v}" → ${want} W`, () => assert.equal(ctx.parsePower(v), want));
+  it('fraction reaches SPowe in the EDI', () => {
+    const s = sess('a', [qso('q1', 'DL1ABC', 'JN58aa')]);
+    s.bands[0].power = 0.5;
+    assert.match(ctx.buildEdi(s, '2m'), /\r\nSPowe=0\.5\r\n/);
+  });
+});
+
+describe('editing the locator of a QSO', () => {
+  it('cleared locator removes points and azimuth', () => {
+    const T = openLog([qso('q1', 'DL1ABC', 'JN58aa')]);
+    T.edit('q1', { inWwl: '' });
+    assert.equal(T.qsos()[0].qrb, 0);
+    assert.equal(T.qsos()[0].brg, null);
+  });
+  it('changed to a 4-char locator → old points do not survive', () => {
+    const T = openLog([qso('q1', 'DL1ABC', 'JN58aa')]);
+    T.edit('q1', { inWwl: 'JN78' });
+    assert.equal(T.qsos()[0].qrb, 0);
+  });
+  it('unchanged 4-char locator keeps the imported distance', () => {
+    const T = openLog([qso('q1', 'DL1ABC', 'JN58')]);
+    T.edit('q1', { inNrR: '7' });
+    assert.equal(T.qsos()[0].qrb, 100);
+    assert.equal(T.qsos()[0].nrR, 7);
+  });
+});
+
+describe('time entry', () => {
+  for (const [v, want] of [['9:05', '0905'], ['09:05', '0905'], ['9.05', '0905'], ['905', '0905'], ['0905', '0905'], ['23:59', '2359'],
+    ['0:00', '0000'], ['25:99', ''], ['24:00', ''], ['12:60', ''], ['9:5', ''], ['12', ''], ['', ''], ['ab:cd', '']])
+    it(`"${v}" → "${want}"`, () => assert.equal(ctx.parseHHMM(v), want));
+
+  const at = (iso, hhmm) => ctx.dateForTime(hhmm, new Date(iso));
+  it('after midnight an evening time belongs to yesterday', () => assert.equal(at('2026-09-06T00:05:00Z', '2358'), '20260905'));
+  it('earlier today stays today', () => assert.equal(at('2026-09-05T20:00:00Z', '0600'), '20260905'));
+  it('current minute stays today', () => assert.equal(at('2026-09-05T20:00:30Z', '2000'), '20260905'));
+  it('clock slightly behind just before midnight → next day', () => assert.equal(at('2026-09-05T23:58:00Z', '0001'), '20260906'));
+  it('crosses month and year', () => assert.equal(at('2027-01-01T00:10:00Z', '2350'), '20261231'));
+
+  it('invalid manual time blocks logging instead of using the current time', () => {
+    const T = openLog();
+    T.run('toggleTimeOvr()'); T.set('inManualTime', '25:99'); T.run('onManualTimeInput()');
+    T.log('DL1ABC');
+    assert.equal(T.run('_current.qsos.length'), 0);
+    T.set('inManualTime', '9:05'); T.run('onManualTimeInput()'); T.log('DL1ABC');
+    assert.equal(T.qsos()[0].utcTime, '0905');
+  });
+  it('override with an invalid entry can still be switched off', () => {
+    const T = openLog();
+    T.run('toggleTimeOvr()'); T.set('inManualTime', '9'); T.run('onManualTimeInput();toggleTimeOvr()');
+    T.log('DL1ABC');
+    assert.equal(T.qsos().length, 1);
+  });
+  it('edit: 9:05 is saved as 0905', () => {
+    const T = openLog([qso('q1', 'DL1ABC', 'JN58aa')]);
+    T.edit('q1', { editUtcTime: '9:05' });
+    assert.equal(T.qsos()[0].utcTime, '0905');
+  });
+  for (const [f, v] of [['editUtcTime', '25:99'], ['editUtcTime', '9:5'], ['editUtcDate', '20260231'], ['editUtcDate', '2026']])
+    it(`edit: ${f}=${v} is refused and the QSO stays as it was`, () => {
+      const T = openLog([qso('q1', 'DL1ABC', 'JN58aa')]);
+      T.edit('q1', { inCall: 'DL1XYZ', [f]: v });
+      assert.equal(T.qsos()[0].call, 'DL1ABC');
+      assert.equal(T.run('_editingQso._id'), 'q1');
+    });
+});
+
+describe('mode and RST after an edit', () => {
+  const start = () => {
+    const T = openLog([qso('q1', 'DL1ABC', 'JN58aa', { mode: 'CW', rstS: '579', rstR: '559' }), qso('q2', 'OE5XYZ', 'JN78aa', { mode: 'FM' })]);
+    T.set('inMode', 'SSB'); T.set('inRstS', '59'); T.set('inRstR', '59');
+    return T;
+  };
+  const form = T => [T.els.inMode.value, T.els.inRstS.value, T.els.inRstR.value].join();
+  it('restored after saving', () => { const T = start(); T.edit('q1'); assert.equal(form(T), 'SSB,59,59'); assert.equal(T.qsos()[0].rstS, '579'); });
+  it('restored after cancelling', () => { const T = start(); T.run(`editQso('q1');cancelEdit()`); assert.equal(form(T), 'SSB,59,59'); });
+  it('restored after going from one edit straight to another', () => {
+    const T = start(); T.run(`editQso('q1');editQso('q2');cancelEdit()`); assert.equal(form(T), 'SSB,59,59');
+  });
+  it('without an edit the chosen mode stays for the next QSO', () => {
+    const T = start(); T.set('inMode', 'CW'); T.run('resetForm()'); assert.equal(T.els.inMode.value, 'CW');
+  });
+});
+
+describe('bands in setup', () => {
+  const check = (bands, editing = true) => {
+    const T = openLog([qso('q1', 'DL1ABC', 'JN58aa')]);
+    T.run(`_editingExisting=${editing}`);
+    return T.run(`JSON.stringify(checkBands(${JSON.stringify(bands.map(band => ({ band })))}))`);
+  };
+  it('same band twice → refused', () => assert.match(check(['2m', '70cm', '2m']), /errDupBand.*2m/));
+  it('band with QSOs replaced by another → refused', () => assert.match(check(['70cm']), /errBandMissing.*2m/));
+  it('all bands with QSOs present → accepted', () => assert.equal(check(['23cm', '2m']), 'null'));
+  it('new log is not compared with the open one', () => assert.equal(check(['70cm'], false), 'null'));
+});
+
+describe('backup with hand-made content', () => {
+  const X = '<img src=x onerror=alert(1)>';
+  const bk = (q = {}, s = {}) => ({ app: 'vhf-logger', v: 1, sessions: [{ ...sess('a', [{ ...qso('q1', 'DL1ABC', 'JN58aa'), ...q }]), ...s }] });
+  it('serials and azimuth become numbers', () => {
+    const q = validateBackup(bk({ nrS: X, nrR: '7' + X, brg: X, qrb: X }))[0].qsos[0];
+    assert.equal(q.nrS, 0); assert.equal(q.nrR, 7); assert.equal(q.brg, null); assert.equal(q.qrb, 0);
+  });
+  it('band that could break out of an attribute is refused', () => {
+    assert.equal(validateBackup(bk({ band: "2m');alert(1)//" })), null);
+    assert.equal(validateBackup(bk({}, { bands: [{ band: "2m');alert(1)//" }] })), null);
+  });
+  it('every band of the logger is accepted', () => {
+    const bands = vm.runInContext('BAND_OPTS.map(o=>o.band).join()', ctx).split(',').map(band => ({ band }));
+    assert.ok(validateBackup(bk({}, { bands })));
+  });
+  it('missing time does not break the table', () => {
+    const q = validateBackup(bk({ utcDate: undefined, utcTime: undefined }))[0].qsos[0];
+    assert.equal(q.utcDate, ''); assert.equal(q.utcTime, '');
+  });
+  it('content already in storage is escaped when shown', () => {
+    const T = openLog([qso('q1', X, X, { nrS: X, nrR: X, brg: X, mode: X, rstS: X, rstR: X, utcDate: X, utcTime: X })],
+      { bands: [{ band: '2m', freq: X, power: X, antH: X, antHASL: X, antenna: X }], contest: X });
+    T.run('renderTable();renderBandTabs();showHome()');
+    for (const [id, el] of Object.entries(T.els)) assert.ok(!el.innerHTML.includes('<img'), id);
+    assert.ok(T.els.tBody.innerHTML.includes('&lt;img'));
+  });
+});
+
+describe('service worker', () => {
+  const boot = () => {
+    const mk = () => ({ d: new Map(), async match(r) { return this.d.get(r.url); }, async put(r, v) { this.d.set(r.url, v); }, async addAll() {}, async add() {} });
+    const all = new Map(), on = {};
+    const caches = { all, keys: async () => [...all.keys()], delete: async k => all.delete(k),
+      open: async k => { if (!all.has(k)) all.set(k, mk()); return all.get(k); },
+      match: async r => { for (const c of all.values()) { const m = await c.match(r); if (m) return m; } } };
+    const c = vm.createContext({ caches, URL, Response, fetch: async () => ({ ok: true, clone: () => 'net', from: 'net' }),
+      self: { addEventListener: (n, f) => { on[n] = f; }, skipWaiting: async () => {}, clients: { claim: async () => {} }, location: { origin: 'https://x.test' } } });
+    vm.runInContext(fs.readFileSync(path.join(__dirname, 'sw.js'), 'utf-8'), c);
+    const fire = async (n, e = {}) => { let p; on[n]({ ...e, waitUntil: x => { p = x; }, respondWith: x => { p = x; } }); return p; };
+    return { caches, fire, name: vm.runInContext('CACHE', c) };
+  };
+  it('activate removes only old logger caches', async () => {
+    const { caches, fire, name } = boot();
+    for (const k of ['vhf-logger-v1.6', 'other-project-v2', name]) await caches.open(k);
+    await fire('activate');
+    assert.deepEqual([...caches.all.keys()].sort(), ['other-project-v2', name].sort());
+  });
+  it('does not serve files from another project\'s cache', async () => {
+    const { caches, fire } = boot();
+    const request = { method: 'GET', url: 'https://x.test/a.js' };
+    await (await caches.open('other-project-v2')).put(request, 'foreign');
+    assert.equal((await fire('fetch', { request })).from, 'net');
+    assert.equal(await fire('fetch', { request }), 'net', 'second time from own cache');
+  });
+});

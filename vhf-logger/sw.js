@@ -1,7 +1,7 @@
 // VHF Logger — Service Worker v1.17
 // Cache version: bump this string when releasing a new version of the app
 // so that users automatically get fresh files on next online visit.
-const CACHE = 'vhf-logger-v1.17.1';
+const CACHE = 'vhf-logger-v1.17.2';
 
 // Files that must be cached on install (app shell)
 const PRECACHE = [
@@ -29,11 +29,12 @@ self.addEventListener('install', e => {
 });
 
 // ── Activate: delete stale caches from previous versions ──────────────────
+// Caches are shared by every site on this origin, so touch only our own.
 self.addEventListener('activate', e => {
   e.waitUntil(
     caches.keys()
       .then(keys => Promise.all(
-        keys.filter(k => k !== CACHE).map(k => caches.delete(k))
+        keys.filter(k => k.startsWith('vhf-logger-') && k !== CACHE).map(k => caches.delete(k))
       ))
       .then(() => self.clients.claim())
   );
@@ -65,12 +66,12 @@ self.addEventListener('fetch', e => {
 // ── Strategies ─────────────────────────────────────────────────────────────
 
 async function cacheFirst(req) {
-  const cached = await caches.match(req);
+  const c      = await caches.open(CACHE);
+  const cached = await c.match(req);
   if (cached) return cached;
   try {
     const res = await fetch(req);
     if (res.ok) {
-      const c = await caches.open(CACHE);
       await c.put(req, res.clone());
     }
     return res;

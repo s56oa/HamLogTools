@@ -584,6 +584,7 @@ tr:hover td{background:rgba(77,157,224,.04)}
           <input class="ovr-inp" id="inManualTime" placeholder="HH:MM" maxlength="5"
             oninput="onManualTimeInput()"
             onkeydown="if(event.key==='Enter'||event.key==='Tab'){event.preventDefault();document.getElementById('inCall').focus();}">
+          <span class="ovr-lbl" id="ovrDate"></span>
         </span>
         <span class="qf-lbl" style="margin-left:.4rem" data-i18n="lblLocal">lok.</span>
         <span class="local-v" id="localDisp">--:--</span>
@@ -695,6 +696,10 @@ sl:{
   btnRescueDl:'⬇ Prenesi zapis',btnRescueDel:'Odstrani',
   confirmRescueDel:'Trajno odstranim ohranjeni poškodovani zapis?',
   errBandHasQsos:'Pas ima QSO-je — najprej jih izbriši',
+  errDupBand:'Pas ${band} je že na seznamu',
+  errBandMissing:'Dnevnik ima QSO-je na pasu ${band} — dodaj ga na seznam',
+  errBadTime:'Neveljaven čas — vnesi HH:MM',
+  errBadDate:'Neveljaven datum — vnesi YYYYMMDD',
   btnEditSetup:'⚙ Uredi',
   setupEdit:'Uredi dnevnik',
   btnSaveSetup:'✓ Shrani podatke',
@@ -795,6 +800,10 @@ en:{
   btnRescueDl:'⬇ Download record',btnRescueDel:'Remove',
   confirmRescueDel:'Permanently remove the kept damaged record?',
   errBandHasQsos:'Band has QSOs — delete them first',
+  errDupBand:'Band ${band} is already on the list',
+  errBandMissing:'The log has QSOs on ${band} — add it to the list',
+  errBadTime:'Invalid time — enter HH:MM',
+  errBadDate:'Invalid date — enter YYYYMMDD',
   btnEditSetup:'⚙ Edit',
   setupEdit:'Edit log',
   btnSaveSetup:'✓ Save settings',
@@ -1069,6 +1078,8 @@ function computeXFlags(call,wwl){
 const STORE='vhf-logger-v1';
 let _sessions=[], _current=null, _clockId=null, _editingQso=null;
 let _acItems=[], _acIdx=-1, _bandRowN=0, _editingExisting=false;
+let _preEdit=null;            // [[fieldId,value],…] mode/RST from before editing a QSO
+let _manualOn=false;          // manual time field shown; an invalid entry then blocks logging
 let _manualTime=null;         // {date:'YYYYMMDD', time:'HHMM'} or null
 let _soundEnabled=true;       // init from localStorage in init()
 let _statsOpen=false;         // init from localStorage in init()
@@ -1218,10 +1229,12 @@ function exportBackup(){
 }
 
 const _SAFE_ID=/^[a-z0-9]+$/;
+const _SAFE_BAND=/^[\w.]{1,10}$/;
 function validateBackup(obj){
   if(!obj||typeof obj!=='object'||Array.isArray(obj)) return null;
   if(obj.app!=='vhf-logger') return null;
   if(!Array.isArray(obj.sessions)) return null;
+  const str=v=>v==null?'':String(v), int=v=>parseInt(v)||0;
   for(const s of obj.sessions){
     if(!s||typeof s!=='object') return null;
     if(typeof s.id!=='string'||!_SAFE_ID.test(s.id)) return null;
@@ -1229,10 +1242,16 @@ function validateBackup(obj){
     if(!/^[A-R]{2}[0-9]{2}[A-X]{2}$/i.test(s.myLoc||'')) return null;
     if(typeof s.contest!=='string'||!s.contest) return null;
     if(!Array.isArray(s.bands)||!Array.isArray(s.qsos)) return null;
+    if(!s.bands.every(b=>b&&typeof b==='object'&&_SAFE_BAND.test(b.band))) return null;
     for(const q of s.qsos){
       if(!q||typeof q!=='object') return null;
       if(typeof q._id!=='string'||!_SAFE_ID.test(q._id)) return null;
-      if(typeof q.band!=='string'||typeof q.call!=='string') return null;
+      if(typeof q.band!=='string'||!_SAFE_BAND.test(q.band)||typeof q.call!=='string') return null;
+      // The file may have been edited by hand: force the types that rendering and export rely on.
+      for(const k of ['mode','wwl','rstS','rstR','utcDate','utcTime']) q[k]=str(q[k]);
+      q.nrS=int(q.nrS); q.nrR=int(q.nrR); q.qrb=Number(q.qrb)||0;
+      q.brg=typeof q.brg==='number'?q.brg:null;
+      if(!Array.isArray(q.xFlags)) q.xFlags=[];
     }
   }
   return obj.sessions;
@@ -1330,8 +1349,8 @@ function renderHdrInfo(){
 
 function showLogger(session){
   _current=session;
-  if(_manualTime){
-    _manualTime=null;
+  if(_manualOn){
+    _manualOn=false; _manualTime=null;
     document.getElementById('timeOvr')?.classList.remove('show');
     document.getElementById('btnTimeOvr')?.classList.remove('on');
     const mti=document.getElementById('inManualTime');
@@ -1449,27 +1468,36 @@ function cancelSetup(){
   }
 }
 
-function addBandRow(def={}){
+const _bandRows=()=>[...document.querySelectorAll('.brow')];
+const _rowsWithBand=band=>_bandRows().filter(r=>r.querySelector('select')?.value===band).length;
+const _bandHasQsos=band=>!!(_editingExisting&&_current&&_current.qsos.some(q=>q.band===band));
+
+function addBandRow(def){
+  if(!def){ // button: offer the next unused band, 2 m and up first
+    const free=[...BAND_OPTS.slice(2),...BAND_OPTS.slice(0,2)].find(o=>!_rowsWithBand(o.band));
+    if(!free) return;
+    def={band:free.band};
+  }
   _bandRowN++;
   const rowId=_bandRowN;
   const opts=BAND_OPTS.map(o=>`<option value="${o.band}"${o.band===def.band?' selected':''}>${htmlEsc(o.band)}</option>`).join('');
   const defOpt=BAND_OPTS.find(o=>o.band===def.band)||BAND_OPTS[3];
   const row=document.createElement('div');
-  row.className='brow'; row.dataset.rid=rowId;
+  row.className='brow'; row.dataset.rid=rowId; row.dataset.band=def.band;
   row.innerHTML=
     `<div class="brow-main">`+
       `<span class="brow-idx">${rowId}</span>`+
       `<select class="bsel" onchange="onBandSel(this,${rowId})">${opts}</select>`+
-      `<input class="inp-sm" placeholder="${t('bandFreqPh')}" value="${def.freq||defOpt.freq}">`+
-      `<input class="inp-sm" type="number" placeholder="${t('bandPwrPh')}" value="${def.power||100}" min="1" max="9999">`+
+      `<input class="inp-sm" placeholder="${t('bandFreqPh')}" value="${htmlEsc(def.freq||defOpt.freq)}">`+
+      `<input class="inp-sm" type="number" placeholder="${t('bandPwrPh')}" value="${htmlEsc(def.power||100)}" min="0" step="any">`+
       `<input class="inp-sm" placeholder="${t('bandAntPh')}" value="${htmlEsc(def.antenna||'')}">`+
       `<button class="btn btn-danger btn-sm" onclick="removeBandRow(${rowId})" style="padding:0;width:22px;min-height:22px;font-size:10px">✕</button>`+
     `</div>`+
     `<div class="brow-eq">`+
       `<input class="inp-sm" placeholder="${t('bandTxPh')}" value="${htmlEsc(def.txEq||'')}">`+
       `<input class="inp-sm" placeholder="${t('bandRxPh')}" value="${htmlEsc(def.rxEq||'')}">`+
-      `<input class="inp-sm" type="number" placeholder="${t('bandAntHPh')}" value="${def.antH||''}" min="0" max="9999">`+
-      `<input class="inp-sm" type="number" placeholder="${t('bandAntHASLPh')}" value="${def.antHASL||''}" min="0" max="9999">`+
+      `<input class="inp-sm" type="number" placeholder="${t('bandAntHPh')}" value="${htmlEsc(def.antH||'')}" min="0" max="9999">`+
+      `<input class="inp-sm" type="number" placeholder="${t('bandAntHASLPh')}" value="${htmlEsc(def.antHASL||'')}" min="0" max="9999">`+
     `</div>`;
   document.getElementById('bandRows').appendChild(row);
 }
@@ -1477,6 +1505,10 @@ function addBandRow(def={}){
 function onBandSel(sel,rowId){
   const row=document.querySelector(`.brow[data-rid="${rowId}"]`);
   if(!row) return;
+  const old=row.dataset.band;
+  const err=_rowsWithBand(sel.value)>1 ? 'errDupBand' : _bandHasQsos(old)&&!_rowsWithBand(old) ? 'errBandHasQsos' : '';
+  if(err){ showToast(t(err,{band:sel.value}),true); sel.value=old; return; }
+  row.dataset.band=sel.value;
   const opt=BAND_OPTS.find(o=>o.band===sel.value);
   if(opt) row.querySelector('.brow-main').querySelectorAll('input')[0].value=opt.freq;
 }
@@ -1484,11 +1516,15 @@ function onBandSel(sel,rowId){
 function removeBandRow(rowId){
   const row=document.querySelector(`.brow[data-rid="${rowId}"]`);
   if(!row) return;
-  if(_editingExisting&&_current){
-    const band=row.querySelector('select')?.value;
-    if(band&&_current.qsos.some(q=>q.band===band)){showToast(t('errBandHasQsos'),true);return;}
-  }
+  const band=row.querySelector('select')?.value;
+  if(_bandHasQsos(band)&&_rowsWithBand(band)<2){ showToast(t('errBandHasQsos'),true); return; }
   row.remove();
+}
+
+// Watts; fractions are common on microwave bands. Empty or unusable → default 100 W.
+function parsePower(v){
+  const p=parseFloat(String(v).replace(',','.'));
+  return p>0&&isFinite(p) ? p : 100;
 }
 
 function collectSetup(){
@@ -1517,12 +1553,23 @@ function collectSetup(){
     const [fInp,pInp,aInp]=row.querySelector('.brow-main').querySelectorAll('input');
     const [txInp,rxInp,hInp,hASLInp]=row.querySelector('.brow-eq').querySelectorAll('input');
     if(sel&&sel.value) bands.push({
-      band:sel.value,freq:fInp.value.trim(),power:parseInt(pInp.value)||100,antenna:aInp.value.trim(),
+      band:sel.value,freq:fInp.value.trim(),power:parsePower(pInp.value),antenna:aInp.value.trim(),
       txEq:txInp.value.trim(),rxEq:rxInp.value.trim(),antH:hInp.value.trim(),antHASL:hASLInp.value.trim(),
     });
   }
   if(bands.length===0){ showToast(t('errNoBand'),true); return null; }
+  const err=checkBands(bands);
+  if(err){ showToast(t(err.key,{band:err.band}),true); return null; }
   return {myCall,myLoc,contest,operator,club,sect,qthName,padr2,pExch,rCall,rName,rCity,rCoun,rEmail,rPoCo,rPhon,bands};
+}
+
+// Every band once, and no band missing that already has QSOs in the log being edited.
+function checkBands(bands){
+  const names=bands.map(b=>b.band);
+  const dup=names.find((b,i)=>names.indexOf(b)!==i);
+  if(dup) return {key:'errDupBand',band:dup};
+  const lost=_editingExisting&&_current&&_current.qsos.find(q=>!names.includes(q.band));
+  return lost ? {key:'errBandMissing',band:lost.band} : null;
 }
 
 function startSession(){
@@ -1625,7 +1672,7 @@ function renderBandTabs(){
     const active=b.band===_current.activeBand;
     const col=BAND_COLORS[b.band]||'var(--accent)';
     const style=active?`border-color:${col};color:${col};background:${col}22`:'';
-    return `<button class="btab${active?' active':''}" style="${style}" onclick="switchBand('${b.band}')">${htmlEsc(b.band)}<span class="tn">${n}</span></button>`;
+    return `<button class="btab${active?' active':''}" style="${style}" data-band="${htmlEsc(b.band)}" onclick="switchBand(this.dataset.band)">${htmlEsc(b.band)}<span class="tn">${n}</span></button>`;
   }).join('');
 }
 
@@ -1655,7 +1702,7 @@ function renderTable(){
   const bands=[..._current.bands.map(b=>b.band)];
   const curFilt=filt.value;
   filt.innerHTML=`<option value="">${t('fAllBands')}</option>`+
-    bands.map(b=>`<option value="${b}"${b===curFilt?' selected':''}>${htmlEsc(b)}</option>`).join('');
+    bands.map(b=>`<option value="${htmlEsc(b)}"${b===curFilt?' selected':''}>${htmlEsc(b)}</option>`).join('');
   filt.value=curFilt;
 
   const activeBand=filt.value;
@@ -1674,16 +1721,16 @@ function renderTable(){
     const dupBadge=q.dupe?`<span class="mdg mdg-dup">DUP</span>`:'';
     const xBadge=(q.xFlags&&q.xFlags.length)?`<span class="mdg mdg-x">!</span>`:'';
     const utc=`${q.utcDate.slice(6)}/${q.utcDate.slice(4,6)} ${q.utcTime.slice(0,2)}:${q.utcTime.slice(2)}`;
-    return `<tr class="${cls}" data-qid="${q._id}">
-      <td class="num">${q.nrS}</td>
+    return `<tr class="${cls}" data-qid="${htmlEsc(q._id)}">
+      <td class="num">${htmlEsc(q.nrS)}</td>
       <td class="call">${htmlEsc(q.call)}${dupBadge}${xBadge}</td>
       <td class="loc">${htmlEsc(q.wwl||'—')}</td>
       <td><span class="mdg mdg-${mdCls}">${htmlEsc(q.mode)}</span></td>
       <td>${htmlEsc(q.band)}</td>
       <td class="km">${q.qrb?Math.round(q.qrb).toLocaleString():'—'}</td>
-      <td class="num">${q.brg!==null&&q.brg!==undefined?q.brg+'°':'—'}</td>
+      <td class="num">${q.brg!==null&&q.brg!==undefined?htmlEsc(q.brg)+'°':'—'}</td>
       <td class="num">${htmlEsc(q.rstS)}/${htmlEsc(q.rstR)}</td>
-      <td class="num">${String(q.nrS).padStart(3,'0')}/${String(q.nrR||0).padStart(3,'0')}</td>
+      <td class="num">${htmlEsc(String(q.nrS).padStart(3,'0'))}/${htmlEsc(String(q.nrR||0).padStart(3,'0'))}</td>
       <td class="num" style="color:var(--dim);font-size:10px">${htmlEsc(utc)}</td>
       <td><button class="btn-del" aria-label="${t('ariaDelQso')} ${htmlEsc(q.call)}" title="${t('ariaDelQso')} ${htmlEsc(q.call)}">✕</button></td>
     </tr>`;
@@ -1705,6 +1752,8 @@ function editQso(qsoId){
   document.getElementById('missingWarn').className='missing-warn';
   document.getElementById('inWwl').className='qinp wwl';
   document.getElementById('inNrR').className='qinp-sm';
+  // Remember what was set for the next QSO; resetForm() puts it back when the edit ends.
+  if(!_preEdit) _preEdit=['inMode','inRstS','inRstR'].map(id=>[id,document.getElementById(id).value]);
   _editingQso=q;
   document.getElementById('inCall').value=q.call;
   document.getElementById('inWwl').value=q.wwl||'';
@@ -1747,11 +1796,13 @@ function saveEditedQso(){
   if(!call){ showToast(t('errNoCall'),true); return; }
   const wwlRaw=document.getElementById('inWwl').value.trim().toUpperCase();
   const wwl=wwlRaw.length===6 ? wwlRaw.slice(0,4)+wwlRaw.slice(4).toLowerCase() : wwlRaw;
-  const {qrb,brg}=qsoGeo(_current.myLoc,wwl)||{qrb:_editingQso.qrb||0,brg:_editingQso.brg};
-  const rawDate=document.getElementById('editUtcDate').value.trim().replace(/\D/g,'')||_editingQso.utcDate;
-  const rawTime=document.getElementById('editUtcTime').value.trim().replace(/\D/g,'')||_editingQso.utcTime;
-  const utcDate=rawDate.slice(0,8).padEnd(8,'0');
-  const utcTime=rawTime.slice(0,4).padEnd(4,'0');
+  // No full locator: an imported distance stays valid only while the locator is unchanged.
+  const sameLoc=wwl.toUpperCase()===(_editingQso.wwl||'').toUpperCase();
+  const {qrb,brg}=qsoGeo(_current.myLoc,wwl)||(sameLoc?{qrb:_editingQso.qrb||0,brg:_editingQso.brg}:{qrb:0,brg:null});
+  const utcDate=document.getElementById('editUtcDate').value.replace(/\D/g,'')||_editingQso.utcDate;
+  const utcTime=parseHHMM(document.getElementById('editUtcTime').value||_editingQso.utcTime);
+  if(!isValidDate(utcDate)){ showToast(t('errBadDate'),true); return; }
+  if(!utcTime){ showToast(t('errBadTime'),true); return; }
   const mode=document.getElementById('inMode').value;
   const xFlags=computeXFlags(call,wwl);
   Object.assign(_editingQso,{
@@ -1989,6 +2040,7 @@ function logQso(force=false){
   if(!call){ showToast(t('errNoCall'),true); return; }
   const wwlRaw=document.getElementById('inWwl').value.trim().toUpperCase();
   const wwl=wwlRaw.length===6 ? wwlRaw.slice(0,4)+wwlRaw.slice(4).toLowerCase() : wwlRaw;
+  if(_manualOn&&!_manualTime){ showToast(t('errBadTime'),true); document.getElementById('inManualTime').focus(); return; }
   const nrR=parseInt(document.getElementById('inNrR').value)||0;
   if(!force && (wwl.length!==6 || nrR===0)){
     const mWwl=wwl.length!==6, mNrR=nrR===0;
@@ -2044,6 +2096,7 @@ function resetForm(){
   document.getElementById('dupeWarn').className='dupe-warn';
   document.getElementById('missingWarn').className='missing-warn';
   _acItems=[]; _acIdx=-1; _acCallLookup=null; _editingQso=null;
+  if(_preEdit){ for(const [id,v] of _preEdit) document.getElementById(id).value=v; _preEdit=null; }
   updateNrS();
 }
 
@@ -2166,7 +2219,7 @@ function _showExportFor(session){
       <span class="exp-band">${htmlEsc(b)}</span>
       <span class="exp-info">${t('expBandInfo',{n,km:Math.round(km).toLocaleString()})}</span>
       <button class="btn btn-primary btn-sm" style="margin-left:auto"
-        onclick="_exportBand('${session.id}','${b}')">⬇ EDI</button>
+        data-id="${htmlEsc(session.id)}" data-band="${htmlEsc(b)}" onclick="_exportBand(this.dataset.id,this.dataset.band)">⬇ EDI</button>
     </div>`;
   });
   document.getElementById('exportRows').innerHTML=rows.join('');
@@ -2281,14 +2334,34 @@ function playWarnBeep(){
 // ════════════════════════════════════════
 //  MANUAL TIME OVERRIDE
 // ════════════════════════════════════════
+// '9:05', '09.05', '905', '0905' → '0905'; anything that is not a time of day → ''.
+function parseHHMM(v){
+  const m=/^(\d{1,2})[:.]?(\d{2})$/.exec(String(v||'').trim());
+  return m&&+m[1]<24&&+m[2]<60 ? m[1].padStart(2,'0')+m[2] : '';
+}
+function isValidDate(d){
+  if(!/^\d{8}$/.test(d)) return false;
+  const x=new Date(Date.UTC(+d.slice(0,4),+d.slice(4,6)-1,+d.slice(6)));
+  return x.toISOString().slice(0,10).replace(/-/g,'')===d;
+}
+// A QSO cannot be in the future: take the latest day on which this time has already passed
+// (10 min tolerance for a clock that is off). 23:58 entered at 00:05 → yesterday.
+function dateForTime(hhmm,now=new Date()){
+  for(const dd of [1,0,-1]){
+    const x=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate()+dd,+hhmm.slice(0,2),+hhmm.slice(2)));
+    if(x.getTime()<=now.getTime()+600000||dd===-1) return x.toISOString().slice(0,10).replace(/-/g,'');
+  }
+}
+
 function toggleTimeOvr(){
   const ovr=document.getElementById('timeOvr');
   const btn=document.getElementById('btnTimeOvr');
-  if(_manualTime){
-    _manualTime=null;
+  if(_manualOn){
+    _manualOn=false; _manualTime=null;
     if(ovr) ovr.classList.remove('show');
     if(btn){ btn.classList.remove('on'); }
   } else {
+    _manualOn=true;
     if(ovr) ovr.classList.add('show');
     if(btn) btn.classList.add('on');
     const now=new Date();
@@ -2300,14 +2373,12 @@ function toggleTimeOvr(){
 }
 
 function onManualTimeInput(){
-  const raw=(document.getElementById('inManualTime')?.value||'').replace(/\D/g,'').slice(0,4);
-  if(raw.length===4){
-    const now=new Date();
-    const date=`${now.getUTCFullYear()}${String(now.getUTCMonth()+1).padStart(2,'0')}${String(now.getUTCDate()).padStart(2,'0')}`;
-    _manualTime={date, time:raw};
-  } else {
-    _manualTime=null;
-  }
+  const el=document.getElementById('inManualTime');
+  const time=parseHHMM(el?.value);
+  _manualTime=time ? {date:dateForTime(time), time} : null;
+  if(el) el.className='ovr-inp'+(time?'':' field-warn');
+  const d=document.getElementById('ovrDate');
+  if(d) d.textContent=time ? `${_manualTime.date.slice(6)}.${_manualTime.date.slice(4,6)}.` : '';
 }
 
 // ════════════════════════════════════════
@@ -2534,7 +2605,7 @@ function init(){
     if(e.key==='Escape'){
       if(_editingQso){ cancelEdit(); e.preventDefault(); return; }
       document.getElementById('acDrop').className='acdrop';
-      if(_manualTime){ toggleTimeOvr(); }
+      if(_manualOn){ toggleTimeOvr(); }
     }
   });
 }
