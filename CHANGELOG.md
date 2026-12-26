@@ -14,6 +14,18 @@ Prvi razdelek je besedilo naslednje oziroma zadnje izdaje. Starejše različice:
 - **Glava:** dodani pasovi od 5,7 GHz naprej, digitalni način je po specifikaciji `DIGI`, dodan je `FM`.
 - **IARU HF in ARRL DX:** dejansko sprejeta izmenjava ima prednost pred podatki iz baze, zato postaje HQ dobijo kratico društva (npr. `DARC`) namesto cone.
 
+### adif-stats
+
+- **Države:** prepoznane so vse predpone, prej so med neznanimi pristali tudi `2E0`, `LX`, `4O`, `ER`, `T7` in posebni znaki `HF`, `5P`, `7S`. Popravljeni so napačni vpisi (`4A` je Mehika, `KH7` Havaji, `BM`–`BQ` in `BU` Tajvan).
+- **Ločene države DXCC:** Kreta, Dodekanez, Baleari, Ålandski otoki, Madeira in druge se zdaj štejejo posebej.
+- **Razdalja** se računa iz vseh šestih znakov lokatorja. Prej je bila lahko napačna za več kot 100 km, v istem kvadratu pa vedno 0.
+
+### adif-qrz-filter
+
+- **Potekla seja QRZ** ne zavrže več preostalih zvez: orodje se znova prijavi ali se ustavi brez izhodne datoteke, naslednji zagon pa nadaljuje.
+- **`--include-unknown`** deluje enako tudi pri znakih iz predpomnilnika; neznan QSL manager ne ohrani več postaje, ki biroja ne sprejema.
+- **Večvrstična polja** in dnevniki v kodiranju Latin-1 ostanejo nespremenjeni.
+
 ## v1.18 — Pravilno točkovanje in varnejši logger
 
 Priporočena nadgradnja za vse, ki uporabljajo `vhf-logger` ali `edi2adif`.

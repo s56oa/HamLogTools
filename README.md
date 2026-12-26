@@ -457,6 +457,7 @@ Results are cached locally for 7 days.
 - **Rate limiting** — configurable delay between API calls (default 1200 ms)
 - **Fuzzy logic** — understands "via BURO", "bureau ok", "direct only", "no bureau", "LoTW only", etc.
 - **Unknown callsigns** — stations not found in QRZ are discarded by default (`--include-unknown` to keep)
+- **Safe on errors** — an expired session is renewed (with `--username`/`--password`), network errors are retried; if the run cannot finish, no output is written and the next run continues from the cache. Exit code: 0 done, 1 error, 2 some callsigns could not be checked
 
 ### How to Use
 
@@ -484,7 +485,7 @@ node adif-qrz-filter.js contest.adi --key=a1b2c3d4 --include-unknown
 | `--output=FILE` | `input-buro.adi` | Output ADIF filename |
 | `--delay=MS` | `1200` | Delay between QRZ API calls in milliseconds |
 | `--cache=FILE` | `.qrz-cache.json` | Local cache file path |
-| `--include-unknown` | off | Keep QSOs for callsigns not found in QRZ |
+| `--include-unknown` | off | Keep QSOs for callsigns not found in QRZ (or not checked) |
 
 > **Note:** Callsign data is sent to QRZ.com during the run. See [QRZ.com privacy policy](https://www.qrz.com/page/privacy.html).
 
@@ -525,9 +526,9 @@ node --test --test-reporter=spec edi-validator.test.js
 | `edi2adif.test.js` | 142 | 10 (`normBand`, `parseEDI`, `adifField`, `csvEsc`, `modeBadge`, i18n, duplicates, CSV export, inline edit) |
 | `edi-crosscheck.test.js` | 110 | 13 (`baseCall`, `levenshtein`, `parseEDI`, `runCrosscheck` locator mismatch ×6, `runCrosscheck` callsign ×8, missing locator ×4, thresholds ×3, callsign by locator ×4, `cwConfusionOf` ×21, CW confusion ×10) |
 | `adif-merge.test.js` | 128 | 23 (`parseADIF`, `updateKey`, `recomputeDupes`, `adifField`, `htmlEsc`, `csvEsc`, `modeBadge`, `buildFilename`, ADIF export, I18N, re-merge safety, and more) |
-| `adif-qrz-filter.test.js` | 48 | 4 (`parseAdif`, `extractField`, `usesQslBuro` ×3, `cache`) |
+| `adif-qrz-filter.test.js` | 67 | 7 (`parseAdif`, `extractField`, `usesQslBuro` ×3, `cache`, `parseAdif — records`, `keepReason`, `command line`) |
 | `vhf-logger/vhf-logger.test.js` | 333 | 34 (`baseCall`, `normBand`, `locToLatLon`, `haversine`, `calcBearing`, `levenshtein`, `isDupe`, `recalcDupes`, `buildEdi`, `lookupCall`, `computeLogStats`, `toAscii`, `exportSlug`, `computeXFlags`, `sessionEdit`, `parseEdiForImport`, `makeZip`, `bandColors`, `manualTime`, `backup`, `I18N`) |
-| `adif-stats.test.js` | 183 | 28 (`lookupCall`, `normBand`, `normMode`, `locToLatLon`, `haversine`, `parseADIF` ×3, `computeStats` ×7, `applyFilters`, `fmtDate`, `fmtMonth`, `htmlEsc`, `svgHBar`, `svgVBar`, `color helpers` ×4, `I18N`) |
+| `adif-stats.test.js` | 240 | 31 (`lookupCall`, `normBand`, `normMode`, `locToLatLon`, `haversine`, `parseADIF` ×3, `computeStats` ×7, `applyFilters`, `fmtDate`, `fmtMonth`, `htmlEsc`, `svgHBar`, `svgVBar`, `color helpers` ×4, `I18N`) |
 | `adif2cab.test.js` | 294 | 40 (`modeToCAB` ×5, `dfltRST`, `freqToKHz` ×2, `parseADIF` ×3, `extractExchR` ×9, `formatCabDate`, `buildQSOLine` ×5, `htmlEsc`, `cabModeBadge`, `modeBadge`, `CONTESTS` structure, `I18N`) |
 | `edi-validator.test.js` | 129 | 24 (`locToLatLon`, `haversine`, `validate — clean EDI`, `validate — structure`, `validate — non-spec keywords`, `validate — header formats`, `validate — ZRS mandatory fields`, `validate — QSO count`, `validate — QSO field count`, `validate — QSO date`, `validate — QSO time`, `validate — QSO mode`, `validate — QSO dupe flag`, `validate — QSO WWL format`, `validate — QRB deviation`, `validate — line length`, `validate — non-ASCII characters`, `validate — duplicate keywords`, `validate — QSO date day`, `validate — QSO date range`, `validate — QSO RST format`, `validate — SAntH format`, `I18N`) |
 
@@ -1011,6 +1012,7 @@ Rezultati se predpomnijo lokalno za 7 dni.
 - **Omejevanje hitrosti** — nastavljiv zamik med API klici (privzeto 1200 ms)
 - **Fuzzy logika** — razume "via BURO", "bureau ok", "direct only", "no bureau", "LoTW only" itd.
 - **Neznani klicni znaki** — postaje, ki jih QRZ ne najde, se privzeto zavržejo (ohrani jih z `--include-unknown`)
+- **Varno ob napakah** — potekla seja se obnovi (z `--username`/`--password`), omrežne napake se ponovijo; če zagona ni mogoče dokončati, se izhod ne zapiše, naslednji zagon pa nadaljuje iz predpomnilnika. Izhodna koda: 0 končano, 1 napaka, 2 nekaterih klicnih znakov ni bilo mogoče preveriti
 
 ### Navodila za uporabo
 
@@ -1038,7 +1040,7 @@ node adif-qrz-filter.js contest.adi --key=a1b2c3d4 --include-unknown
 | `--output=FILE` | `input-buro.adi` | Ime izhodne ADIF datoteke |
 | `--delay=MS` | `1200` | Zamik med API klici v milisekundah |
 | `--cache=FILE` | `.qrz-cache.json` | Pot do lokalne predpomnilniške datoteke |
-| `--include-unknown` | izkl. | Ohrani QSO-je za klicne znake, ki jih QRZ ne najde |
+| `--include-unknown` | izkl. | Ohrani QSO-je za klicne znake, ki jih QRZ ne najde (ali niso bili preverjeni) |
 
 > **Opomba:** Med zagonom se klicni znaki pošljejo QRZ.com. Glej [politiko zasebnosti QRZ.com](https://www.qrz.com/page/privacy.html).
 
@@ -1079,9 +1081,9 @@ node --test --test-reporter=spec edi-validator.test.js
 | `edi2adif.test.js` | 142 | 10 (`normBand`, `parseEDI`, `adifField`, `csvEsc`, `modeBadge`, i18n, duplikati, CSV izvoz, urejanje v živo) |
 | `edi-crosscheck.test.js` | 110 | 13 (`baseCall`, `levenshtein`, `parseEDI`, `runCrosscheck` lokator ×6, `runCrosscheck` klicni znak ×8, manjkajoč lokator ×4, pragovi ×3, klicni znak po lokatorju ×4, `cwConfusionOf` ×21, CW zamenjave ×10) |
 | `adif-merge.test.js` | 128 | 23 (`parseADIF`, `updateKey`, `recomputeDupes`, `adifField`, `htmlEsc`, `csvEsc`, `modeBadge`, `buildFilename`, ADIF izvoz, I18N, varnost ponovnega mergea in več) |
-| `adif-qrz-filter.test.js` | 48 | 4 (`parseAdif`, `extractField`, `usesQslBuro` ×3, `cache`) |
+| `adif-qrz-filter.test.js` | 67 | 7 (`parseAdif`, `extractField`, `usesQslBuro` ×3, `cache`, `parseAdif — records`, `keepReason`, `command line`) |
 | `vhf-logger/vhf-logger.test.js` | 333 | 34 (`baseCall`, `normBand`, `locToLatLon`, `haversine`, `calcBearing`, `levenshtein`, `isDupe`, `recalcDupes`, `buildEdi`, `lookupCall`, `computeLogStats`, `toAscii`, `exportSlug`, `computeXFlags`, `sessionEdit`, `parseEdiForImport`, `makeZip`, `bandColors`, `manualTime`, `backup`, `I18N`) |
-| `adif-stats.test.js` | 183 | 28 (`lookupCall`, `normBand`, `normMode`, `locToLatLon`, `haversine`, `parseADIF` ×3, `computeStats` ×7, `applyFilters`, `fmtDate`, `fmtMonth`, `htmlEsc`, `svgHBar`, `svgVBar`, `color helpers` ×4, `I18N`) |
+| `adif-stats.test.js` | 240 | 31 (`lookupCall`, `normBand`, `normMode`, `locToLatLon`, `haversine`, `parseADIF` ×3, `computeStats` ×7, `applyFilters`, `fmtDate`, `fmtMonth`, `htmlEsc`, `svgHBar`, `svgVBar`, `color helpers` ×4, `I18N`) |
 | `adif2cab.test.js` | 294 | 40 (`modeToCAB` ×5, `dfltRST`, `freqToKHz` ×2, `parseADIF` ×3, `extractExchR` ×9, `formatCabDate`, `buildQSOLine` ×5, `htmlEsc`, `cabModeBadge`, `modeBadge`, `CONTESTS` struktura, `I18N`) |
 | `edi-validator.test.js` | 129 | 24 (`locToLatLon`, `haversine`, `validate — clean EDI`, `validate — structure`, `validate — non-spec keywords`, `validate — header formats`, `validate — ZRS mandatory fields`, `validate — QSO count`, `validate — QSO field count`, `validate — QSO date`, `validate — QSO time`, `validate — QSO mode`, `validate — QSO dupe flag`, `validate — QSO WWL format`, `validate — QRB deviation`, `validate — line length`, `validate — non-ASCII characters`, `validate — duplicate keywords`, `validate — QSO date day`, `validate — QSO date range`, `validate — QSO RST format`, `validate — SAntH format`, `I18N`) |
 

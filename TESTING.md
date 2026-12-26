@@ -13,9 +13,9 @@ All tests run in Node.js using the built-in `node:test` runner — no external d
 | `edi2adif.test.js` | `edi2adif.html` | 142 | 10 |
 | `edi-crosscheck.test.js` | `edi-crosscheck.html` | 110 | 13 |
 | `adif-merge.test.js` | `adif-merge.html` | 128 | 23 |
-| `adif-qrz-filter.test.js` | `adif-qrz-filter.js` | 48 | 4 |
+| `adif-qrz-filter.test.js` | `adif-qrz-filter.js` | 67 | 7 |
 | `vhf-logger/vhf-logger.test.js` | `vhf-logger/vhf-logger.html` | 333 | 34 |
-| `adif-stats.test.js` | `adif-stats.html` | 183 | 28 |
+| `adif-stats.test.js` | `adif-stats.html` | 240 | 31 |
 | `adif2cab.test.js` | `adif2cab.html` | 294 | 40 |
 | `edi-validator.test.js` | `edi-validator.html` | 129 | 24 |
 | `release.test.js` | all / vsa | 13 | 2 |
@@ -204,9 +204,9 @@ Vsi testi tečejo v Node.js z vgrajenim izvajalcem `node:test` — brez zunanjih
 | `edi2adif.test.js` | `edi2adif.html` | 142 | 10 |
 | `edi-crosscheck.test.js` | `edi-crosscheck.html` | 110 | 13 |
 | `adif-merge.test.js` | `adif-merge.html` | 128 | 23 |
-| `adif-qrz-filter.test.js` | `adif-qrz-filter.js` | 48 | 4 |
+| `adif-qrz-filter.test.js` | `adif-qrz-filter.js` | 67 | 7 |
 | `vhf-logger/vhf-logger.test.js` | `vhf-logger/vhf-logger.html` | 333 | 34 |
-| `adif-stats.test.js` | `adif-stats.html` | 183 | 28 |
+| `adif-stats.test.js` | `adif-stats.html` | 240 | 31 |
 | `adif2cab.test.js` | `adif2cab.html` | 294 | 40 |
 | `edi-validator.test.js` | `edi-validator.html` | 129 | 24 |
 | `release.test.js` | all / vsa | 13 | 2 |
@@ -627,7 +627,7 @@ Regression — re-merging a previously merged ADIF file must not duplicate the p
 
 A separate test suite covers the Node.js CLI tool. It also uses `node:test` with no external dependencies.
 
-**Tests:** 48 across 4 test groups
+**Tests:** 67 across 7 test groups
 
 ### Running
 
@@ -644,6 +644,9 @@ node --test --test-reporter=spec adif-qrz-filter.test.js
 | 2 | `extractField` | 8 | Generic `<TAG:length>value` extraction for `CALL`, `QSL_VIA`, case-insensitivity, trimming, uppercasing, ADIF type specifier (`<TAG:len:TYPE>`) |
 | 3 | `usesQslBuro` | 31 | Fuzzy logic: 12 positive cases (buro/bureau + European variants: buero/büro/buerau/boureau/burea/buiro; "Direct or Bureau" wins), 16 negative cases (no/direct only/only via LoTW/eQSL only/"QSL via CALL"), 3 edge cases (null/empty) |
 | 4 | `cache` | 3 | JSON cache save/load round-trip, 7-day TTL purge, missing file handling |
+| 5 | `parseAdif — records stay as they are` | 5 | CRLF and byte lengths, tags inside a comment, `adifValueEnd` identical to `adif-stats.html` |
+| 6 | `keepReason` | 5 | Bureau, QSL manager, not found and not checked, with and without `--include-unknown` |
+| 7 | `command line` | 9 | Whole runs against a fake QRZ.com: expired session, network errors, resuming from the cache, Latin-1 output |
 
 ### How the tests work
 
@@ -872,7 +875,7 @@ Verifies i18n key symmetry between SL and EN translations.
 
 ---
 
-## `adif-stats.test.js` — 183 tests · 28 groups
+## `adif-stats.test.js` — 240 tests · 31 groups
 
 Covers the pure logic of `adif-stats.html`: DXCC prefix lookup, band/mode normalisation, locator conversion, QRB calculation, ADIF parsing, statistics aggregation, filter logic, date/month formatting, XSS escaping, SVG chart helpers, grid-map color helpers, and i18n key completeness.
 
@@ -894,7 +897,7 @@ An `adif()` helper builds minimal ADIF fixture strings with correct `<TAG:length
 Verifies DXCC entity lookup by callsign prefix using the built-in `PREFIX_DB` table.
 
 - **S5** (Slovenia), **DL** (Germany), **K** (USA), **JA** (Japan) — basic EU/NA/AS lookups.
-- **Russia EU vs AS** — calls with digit 1–8 map to `EU`; digit 9 or 0 maps to `AS`.
+- **Russia EU vs AS** — calls with digit 1–7 map to `EU`; digit 8, 9 or 0 maps to `AS`.
 - **`/P` suffix stripped** — `S59DGO/P` resolved as `S59DGO`.
 - **`OE/` prefix notation** — `OE/S59DGO` resolved by the `OE` prefix (Austria), not `S5`.
 - **Unknown call** — returns `{ country: 'Unknown', cont: '?' }`.
@@ -914,12 +917,12 @@ Verifies DXCC entity lookup by callsign prefix using the built-in `PREFIX_DB` ta
 - Submode wins over mode when both present (`DIGI` + `FT8` → `FT8`; `DIGI` + `FT4` → `FT4`).
 - Both empty → empty string.
 
-#### 4 · `locToLatLon` (5 tests)
+#### 4 · `locToLatLon` (8 tests)
 
 - Converts a 4-character Maidenhead locator to `[lat, lon]`.
 - `JN65` → lat 45.5, lon 13.
 - `null` and too-short input return `null`.
-- A 6-character locator (`JN65ar`) produces the same result as the 4-character prefix — only the first 4 characters are used.
+- A 6-character locator gives the centre of its subsquare; an invalid subsquare falls back to the square; letters outside A–R return `null`.
 
 #### 5 · `haversine` (5 tests)
 
@@ -1102,6 +1105,16 @@ Tests the four pure grid-map color helper functions exposed by `adif-stats.html`
 - `modes` Map initialised on first QSO (has a `.get` method).
 - Modes counted per field (two SSB + one CW → `modes.get('SSB') === 2`, `modes.get('CW') === 1`).
 - Modes independent across 4-char fields (no cross-field contamination).
+
+#### 29 · `lookupCall — countries by prefix` (45 tests)
+#### 30 · `PREFIX_DB — completeness` (3 tests)
+
+- Callsigns of 44 entities, including equivalent forms (`NH6` = `KH6`, `EB8` = `EA8`), `KG4`/`KC4` exceptions and Kaliningrad.
+- Every letter series of the ITU table and every callsign of `crosscheck-baseline.json` has a country.
+
+#### 31 · `QRB from 6-character locators` (6 tests)
+
+- Distance uses the subsquare centre (`JN76aa`–`JN76xx` = 181 km); 4-character locators use the square centre; `DISTANCE` still wins.
 
 ---
 
@@ -1793,7 +1806,7 @@ Regresija — ponovni merge predhodno merganega ADIF ne sme podvojiti oznake pro
 
 Ločena testna zbirka pokriva Node.js CLI orodje. Tudi ta uporablja `node:test` brez zunanjih odvisnosti.
 
-**Testov:** 48 v 4 skupinah
+**Testov:** 67 v 7 skupinah
 
 ### Zaganjanje
 
@@ -1810,6 +1823,9 @@ node --test --test-reporter=spec adif-qrz-filter.test.js
 | 2 | `extractField` | 8 | Generična ekstrakcija `<TAG:dolžina>vrednost` za `CALL`, `QSL_VIA`, neobčutljivost na velikost črk, obrezovanje, pretvorba v velike črke, ADIF type specifier (`<TAG:len:TYPE>`) |
 | 3 | `usesQslBuro` | 31 | Fuzzy logika: 12 pozitivnih primerov (buro/bureau + evropske črkovalice: buero/büro/buerau/boureau/burea/buiro; "Direct or Bureau" pravilno vrne true), 16 negativnih primerov (no/direct only/only via LoTW/eQSL only/"QSL via KLICNI_ZNAK"), 3 robni primeri (null/prazno) |
 | 4 | `cache` | 3 | Krog shranjevanja/nalaganja JSON predpomnilnika, čiščenje po 7 dneh, obravnava manjkajoče datoteke |
+| 5 | `parseAdif — records stay as they are` | 5 | CRLF in dolžine v bajtih, oznake v komentarju, `adifValueEnd` enak kot v `adif-stats.html` |
+| 6 | `keepReason` | 5 | Biro, QSL manager, nenajden in nepreverjen znak, z `--include-unknown` in brez |
+| 7 | `command line` | 9 | Celotni zagoni z imitacijo QRZ.com: potekla seja, omrežne napake, nadaljevanje iz predpomnilnika, izhod v Latin-1 |
 
 ### Kako testi delujejo
 
@@ -2038,7 +2054,7 @@ Preverja simetričnost i18n ključev med SL in EN prevodi.
 
 ---
 
-## `adif-stats.test.js` — 183 testov · 28 skupin
+## `adif-stats.test.js` — 240 testov · 31 skupin
 
 Pokriva čisto logiko `adif-stats.html`: iskanje DXCC predpon, normalizacijo pasu/načina, pretvorbo lokatorjev, izračun QRB, razčlenjevanje ADIF, agregacijo statistik, logiko filtrov, formatiranje datumov/mesecev, XSS ubežanje, pomočnike SVG grafikonov, barvne pomočnike grid mape in popolnost i18n ključev.
 
@@ -2060,7 +2076,7 @@ Pomočnik `adif()` gradi minimalne ADIF fiksture z izračunom dolžin `<TAG:dol�
 Preverja iskanje DXCC entitete po predponi klicnega znaka v vgrajeni bazi `PREFIX_DB`.
 
 - **S5** (Slovenija), **DL** (Nemčija), **K** (ZDA), **JA** (Japonska) — osnovna iskanja EU/NA/AS.
-- **Rusija EU in AS** — klicni znaki z mestom 1–8 → `EU`; z mestom 9 ali 0 → `AS`.
+- **Rusija EU in AS** — klicni znaki s številko 1–7 → `EU`; s številko 8, 9 ali 0 → `AS`.
 - **Pripona `/P` odstranjena** — `S59DGO/P` razrešen kot `S59DGO`.
 - **Oblika `OE/` predpone** — `OE/S59DGO` razrešen po predponi `OE` (Avstrija), ne `S5`.
 - **Neznan klicni znak** — vrne `{ country: 'Unknown', cont: '?' }`.
@@ -2080,12 +2096,12 @@ Preverja iskanje DXCC entitete po predponi klicnega znaka v vgrajeni bazi `PREFI
 - Podnačin ima prednost pred načinom, ko sta oba prisotna (`DIGI` + `FT8` → `FT8`).
 - Oba prazna → prazen niz.
 
-#### 4 · `locToLatLon` (5 testov)
+#### 4 · `locToLatLon` (8 testov)
 
 - Pretvori 4-znakovni Maidenhead lokator v `[lat, lon]`.
 - `JN65` → lat 45,5, lon 13.
 - `null` in prekratek vnos vrneta `null`.
-- 6-znakovni lokator da enak rezultat kot 4-znakovni (upoštevata se samo prvi 4 znaki).
+- 6-znakovni lokator da središče podkvadrata; pri neveljavnem podkvadratu velja središče kvadrata; črke zunaj A–R vrnejo `null`.
 
 #### 5 · `haversine` (5 testov)
 
@@ -2267,6 +2283,16 @@ Testira štiri čiste barvne pomočnike grid mape razkrije `adif-stats.html`.
 - Map `modes` inicializirana ob prvem QSO (ima metodo `.get`).
 - Načini šteti per lokator (dva SSB + en CW → `modes.get('SSB') === 2`, `modes.get('CW') === 1`).
 - Načini neodvisni med 4-znakovnimi lokatorji (ni medlokatorskega onesnaževanja).
+
+#### 29 · `lookupCall — countries by prefix` (45 testov)
+#### 30 · `PREFIX_DB — completeness` (3 testi)
+
+- Klicni znaki 44 entitet, tudi enakovredne oblike (`NH6` = `KH6`, `EB8` = `EA8`), izjeme `KG4`/`KC4` in Kaliningrad.
+- Vsaka črkovna serija iz tabele ITU in vsak klicni znak iz `crosscheck-baseline.json` ima državo.
+
+#### 31 · `QRB from 6-character locators` (6 testov)
+
+- Razdalja se računa iz središča podkvadrata (`JN76aa`–`JN76xx` = 181 km); pri 4-znakovnih lokatorjih velja središče kvadrata; `DISTANCE` ima še vedno prednost.
 
 ---
 
