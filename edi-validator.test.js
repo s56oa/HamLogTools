@@ -749,3 +749,14 @@ describe('I18N', () => {
     for (const k of Object.keys(S.en)) assert.ok(k in S.sl, `sl missing key: ${k}`);
   });
 });
+
+describe('validate — QRB uses IARU R1 points (whole km + 1)', () => {
+  const dev = (wwl, km) => hasCode(validate(makeEdi([`260510;1030;S57Q;1;59;001;59;001;;${wwl};${km};;;;`])).issues, 'wQrbDeviation');
+  const a = locToLatLon('JN65VP'), b = locToLatLon('JN65WP');
+  const km = haversine(a, b); // neighbouring subsquare, a few km
+  it('points = trunc + 1 → no warning', () => assert.equal(dev('JN65WP', Math.floor(km) + 1), false));
+  it('log that rounds → no warning', () => assert.equal(dev('JN65WP', Math.round(km)), false));
+  it('clearly wrong short distance → warning', () => assert.equal(dev('JN65WP', 40), true));
+  it('same locator is not checked', () => assert.equal(dev('JN65VP', 50), false));
+  it('one degree of latitude = 111.2 km', () => assert.ok(Math.abs(haversine([45,14],[46,14]) - 111.2) < 1e-9));
+});

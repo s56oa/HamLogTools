@@ -340,8 +340,33 @@ function setLang(l){
 // ════════════════════════════════════════
 //  ADIF PARSER
 // ════════════════════════════════════════
+// End offset of an ADIF value that starts at `p` with declared length `n`.
+// Programs disagree on what the length counts: UTF-8 bytes or characters, CRLF as 2 or 1.
+// Pick the interpretation after which the next tag (or the end) really follows.
+function adifValueEnd(s, p, n){
+  const plain = p + n;
+  if(/^[\x20-\x7e]*$/.test(s.slice(p, plain))) return Math.min(plain, s.length);
+  const walk = (bytes, crlf1) => {
+    let i = p, c = 0;
+    while(c < n && i < s.length){
+      if(crlf1 && s[i] === '\r' && s[i+1] === '\n'){ i += 2; c++; continue; }
+      const cp = s.codePointAt(i), w = cp > 0xFFFF ? 2 : 1;
+      c += !bytes ? w : cp < 0x80 ? 1 : cp < 0x800 ? 2 : cp < 0x10000 ? 3 : 4;
+      i += w;
+    }
+    return {i, exact: c === n};
+  };
+  for(const [bytes, crlf1] of [[true,false],[false,false],[true,true],[false,true]]){
+    const {i, exact} = walk(bytes, crlf1);
+    if(!exact) continue;
+    let k = i;
+    while(k < s.length && /\s/.test(s[k])) k++;
+    if(k === s.length || s[k] === '<') return i;
+  }
+  return walk(true, false).i; // never reads further than the other interpretations
+}
+
 function parseADIF(text, filename){
-  text = text.replace(/\r\n/g,'\n').replace(/\r/g,'\n');
 
   // Skip header: everything up to and including <EOH>
   const eohMatch = text.match(/<EOH>/i);
@@ -372,8 +397,9 @@ function parseADIF(text, filename){
       const len = parts.length >= 2 ? parseInt(parts[1]) : NaN;
       fpos = close + 1;
       if(!isNaN(len) && len >= 0){
-        fields[tag] = chunk.slice(fpos, fpos + len);
-        fpos += len;
+        const end = adifValueEnd(chunk, fpos, len);
+        fields[tag] = chunk.slice(fpos, end);
+        fpos = end;
       }
     }
 

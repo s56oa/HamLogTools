@@ -358,6 +358,11 @@ tr:hover td{background:rgba(77,157,224,.04)}
     <input type="file" id="restoreInput" accept=".json" style="display:none" onchange="handleRestoreFile(this)">
     <button class="btn btn-primary" onclick="showSetup()" data-i18n="btnNewLog">+ Nov dnevnik</button>
   </div>
+  <div class="missing-warn show" id="rescueBox" role="alert" style="display:none;margin-bottom:.75rem">
+    <span data-i18n="rescueMsg"></span>
+    <button class="btn btn-secondary btn-sm" onclick="downloadRescue()" data-i18n="btnRescueDl"></button>
+    <button class="btn btn-danger btn-sm" onclick="dismissRescue()" data-i18n="btnRescueDel"></button>
+  </div>
   <div class="log-list" id="logList"></div>
 </div>
 
@@ -685,6 +690,10 @@ sl:{
   lblREmail:'Odgovorni (e-pošta)',
   warnEdiMissing:'Manjkajo EDI podatki: ${fields}',
   errStorageFull:'Shranjevanje neuspešno — lokalni prostor poln',
+  errStoreDamaged:'Ni shranjeno — shramba je poškodovana. Glej opozorilo na začetni strani.',
+  rescueMsg:'⚠ Shranjenih dnevnikov ni bilo mogoče v celoti prebrati. Prvotni zapis je ohranjen — prenesi ga, preden ga odstraniš.',
+  btnRescueDl:'⬇ Prenesi zapis',btnRescueDel:'Odstrani',
+  confirmRescueDel:'Trajno odstranim ohranjeni poškodovani zapis?',
   errBandHasQsos:'Pas ima QSO-je — najprej jih izbriši',
   btnEditSetup:'⚙ Uredi',
   setupEdit:'Uredi dnevnik',
@@ -781,6 +790,10 @@ en:{
   lblREmail:'Responsible (email)',
   warnEdiMissing:'Missing EDI data: ${fields}',
   errStorageFull:'Save failed — local storage full',
+  errStoreDamaged:'Not saved — storage is damaged. See the notice on the home screen.',
+  rescueMsg:'⚠ Saved logs could not be read completely. The original record has been kept — download it before removing it.',
+  btnRescueDl:'⬇ Download record',btnRescueDel:'Remove',
+  confirmRescueDel:'Permanently remove the kept damaged record?',
   errBandHasQsos:'Band has QSOs — delete them first',
   btnEditSetup:'⚙ Edit',
   setupEdit:'Edit log',
@@ -829,7 +842,7 @@ const BAND_MAP = [
   [/50\s*MHz|^6m$/i,                                      '6m'    ],
   [/70\s*MHz|^4m$/i,                                      '4m'    ],
   [/144|145|^2m$/i,                                       '2m'    ],
-  [/432|430|^70\s*cm$/i,                                  '70cm'  ],
+  [/(^|[^\d.,])43\d(\D|$)|^70\s*cm$/i,                                '70cm'  ],
   [/1[,.]2[0-9]*\s*GHz|1[,.]3[0-9]*\s*GHz|1296|^23\s*cm$/i,'23cm'],
   [/2[,.]3[0-9]*\s*GHz|2320|^13\s*cm$/i,                 '13cm'  ],
   [/3[,.]4[0-9]*\s*GHz|3400|^9\s*cm$/i,                  '9cm'   ],
@@ -879,16 +892,27 @@ function locToLatLon(loc){
   const lat = (s.charCodeAt(1)-65)*10 + (s.charCodeAt(3)-48)   + (s.charCodeAt(5)-65)*2.5/60 + 1.25/60 - 90;
   return {lat, lon};
 }
+// Exact great-circle distance in km. IARU R1 rules: 111.2 km per degree.
+const EARTH_R=111.2*180/Math.PI;
 function haversine(la1,lo1,la2,lo2){
-  const R=6371, dL=(la2-la1)*Math.PI/180, dO=(lo2-lo1)*Math.PI/180;
+  const R=EARTH_R, dL=(la2-la1)*Math.PI/180, dO=(lo2-lo1)*Math.PI/180;
   const a=Math.sin(dL/2)**2 + Math.cos(la1*Math.PI/180)*Math.cos(la2*Math.PI/180)*Math.sin(dO/2)**2;
-  return Math.round(R*2*Math.asin(Math.sqrt(a)));
+  return R*2*Math.asin(Math.sqrt(a));
 }
 function calcBearing(la1,lo1,la2,lo2){
   const dO=(lo2-lo1)*Math.PI/180;
   const y=Math.sin(dO)*Math.cos(la2*Math.PI/180);
   const x=Math.cos(la1*Math.PI/180)*Math.sin(la2*Math.PI/180)-Math.sin(la1*Math.PI/180)*Math.cos(la2*Math.PI/180)*Math.cos(dO);
   return Math.round((Math.atan2(y,x)*180/Math.PI+360)%360);
+}
+
+// QSO points (IARU R1 VHF Handbook): distance truncated to whole km, plus 1.
+// The millimetre-band factors (47 GHz ×2, …) apply only to the combined group score, not per QSO.
+// Returns {qrb, brg}, or null unless both locators have 6 valid characters.
+function qsoGeo(myLoc,wwl){
+  const a=locToLatLon(myLoc), b=locToLatLon(wwl);
+  if(!a||!b) return null;
+  return {qrb:Math.floor(haversine(a.lat,a.lon,b.lat,b.lon))+1, brg:calcBearing(a.lat,a.lon,b.lat,b.lon)};
 }
 
 // ════════════════════════════════════════
@@ -905,10 +929,20 @@ function toAscii(s){
     .normalize('NFD').replace(/[\u0300-\u036f]/g,'')   // strip combining accents
     .replace(/[^\x20-\x7E\r\n]/g,'');                   // drop any remaining non-ASCII
 }
-function baseCall(c){
-  const u=c.toUpperCase(), i=u.lastIndexOf('/');
-  if(i<=0) return u;
-  return /\d/.test(u.slice(0,i)) ? u.slice(0,i) : u;
+// Full callsign = prefix + digit(s) + letter suffix. A bare DXCC prefix (9A, S5, E7, HB0, DL1)
+// does not match, so 9A/S56OA is recognised as prefix+call and not as call "9A" with a suffix.
+const _FULL_CALL=/^(?:[A-Z]{1,2}|[A-Z][0-9]|[0-9][A-Z]{1,2})[0-9]+[A-Z]+$/;
+// Strips everything after the callsign (S56OA/P → S56OA), keeps a leading prefix (9A/S56OA/P → 9A/S56OA).
+function baseCall(call){
+  const u=call.toUpperCase(), parts=u.split('/');
+  if(parts.length===1||!parts[0]) return u;
+  let idx=parts.findIndex(p=>_FULL_CALL.test(p));
+  if(idx<0){
+    // Unusual call — take the longest part that contains a digit; the first one wins a tie.
+    idx=0;
+    parts.forEach((p,i)=>{ if(/[0-9]/.test(p)&&(!/[0-9]/.test(parts[idx])||p.length>parts[idx].length)) idx=i; });
+  }
+  return parts.slice(0,idx+1).join('/');
 }
 function levenshtein(a,b,mx){
   const na=a.length,nb=b.length;
@@ -1040,21 +1074,134 @@ let _soundEnabled=true;       // init from localStorage in init()
 let _statsOpen=false;         // init from localStorage in init()
 let _exportingSession=null;   // tracks which session the export modal is for
 
-function loadSessions(){
-  try{
-    const raw=JSON.parse(localStorage.getItem(STORE)||'[]');
-    _sessions=Array.isArray(raw)?raw.filter(s=>
-      s&&typeof s==='object'&&
-      typeof s.id==='string'&&_SAFE_ID.test(s.id)&&
-      typeof s.myCall==='string'&&
-      Array.isArray(s.bands)&&Array.isArray(s.qsos)
-    ):[];
-  }catch{ _sessions=[]; }
+let _lastRaw=null;            // storage content as this tab last read or wrote it
+let _saveBlocked=false;       // damaged data could not be set aside → never overwrite it
+const RESCUE=STORE+'-rescue'; // unreadable data set aside for the user to download
+
+// Recompute km/azimuth from the locators. QSOs without a full locator keep their imported
+// value, unless own locator changed (`reset`) — then the old value is known to be wrong.
+function recalcQrb(session,reset=false){
+  for(const q of session.qsos){
+    const g=qsoGeo(session.myLoc,q.wwl);
+    if(g){ q.qrb=g.qrb; q.brg=g.brg; }
+    else if(reset){ q.qrb=0; q.brg=null; }
+  }
 }
+
+// → {sessions, damaged}. Also upgrades logs saved by older versions (scoring, prefix/call dupes).
+function parseStore(raw){
+  let arr;
+  try{ arr=JSON.parse(raw||'[]'); }catch{ return {sessions:[],damaged:true}; }
+  if(!Array.isArray(arr)) return {sessions:[],damaged:true};
+  const sessions=arr.filter(s=>
+    s&&typeof s==='object'&&
+    typeof s.id==='string'&&_SAFE_ID.test(s.id)&&
+    typeof s.myCall==='string'&&
+    Array.isArray(s.bands)&&Array.isArray(s.qsos)&&
+    s.qsos.every(q=>q&&typeof q==='object'&&typeof q.call==='string')
+  );
+  for(const s of sessions){ recalcQrb(s); recalcDupes(s); }
+  return {sessions,damaged:sessions.length!==arr.length};
+}
+
+function rescueRaw(raw){
+  try{
+    const old=localStorage.getItem(RESCUE)||'';
+    if(!old.includes(raw)) localStorage.setItem(RESCUE,old?old+'\n'+raw:raw);
+    _saveBlocked=false;
+  }catch{ _saveBlocked=true; }
+}
+
+function loadSessions(){
+  const raw=localStorage.getItem(STORE);
+  const {sessions,damaged}=parseStore(raw);
+  if(damaged) rescueRaw(raw);
+  _sessions=sessions; _lastRaw=raw;
+}
+
+// Three-way merge so that two open tabs never erase each other's work.
+// `base` = state both tabs started from, `mine` = this tab, `theirs` = what is stored now.
+function _mergeById(base,mine,theirs,key,mergeBoth){
+  const idx=a=>new Map(a.map(x=>[x[key],x]));
+  const b=idx(base), m=idx(mine), same=(x,y)=>JSON.stringify(x)===JSON.stringify(y);
+  const out=[], done=new Set();
+  for(const th of theirs){
+    const id=th[key], mi=m.get(id), ba=b.get(id);
+    done.add(id);
+    if(mi) out.push(!ba||same(mi,ba)?(ba?th:mi):same(th,ba)?mi:mergeBoth(ba,mi,th));
+    else if(!ba||!same(th,ba)) out.push(th);      // new or changed there; otherwise deleted here
+  }
+  for(const mi of mine){
+    if(done.has(mi[key])) continue;
+    const ba=b.get(mi[key]);
+    if(!ba||!same(mi,ba)) out.push(mi);           // new or changed here; otherwise deleted there
+  }
+  return out;
+}
+function _mergeFields(base,mine,theirs){
+  const out={...theirs};
+  for(const k of new Set([...Object.keys(mine),...Object.keys(base)]))
+    if(JSON.stringify(mine[k])!==JSON.stringify(base[k])) out[k]=mine[k];
+  return out;
+}
+function mergeSessions(base,mine,theirs){
+  return _mergeById(base,mine,theirs,'id',(b,m,th)=>{
+    const s=_mergeFields(b,m,th);
+    s.qsos=_mergeById(b.qsos,m.qsos,th.qsos,'_id',_mergeFields);
+    recalcQrb(s); recalcDupes(s);
+    return s;
+  });
+}
+
+// Take over what another tab has stored since our last read/write.
+function pullForeign(raw){
+  if(raw===_lastRaw||raw===null) return;          // null = storage cleared → keep what we have
+  const theirs=parseStore(raw);
+  if(theirs.damaged) rescueRaw(raw);
+  else _sessions=mergeSessions(parseStore(_lastRaw).sessions,_sessions,theirs.sessions);
+  _lastRaw=raw;
+  if(!_current) return;
+  const band=_current.activeBand;                 // each tab keeps its own selected band
+  _current=_sessions.find(s=>s.id===_current.id)||_current;
+  if(_current.bands.some(b=>b.band===band)) _current.activeBand=band;
+  if(_editingQso) _editingQso=_current.qsos.find(q=>q._id===_editingQso._id)||_editingQso;
+}
+
 function saveSessions(){
-  try{ localStorage.setItem(STORE,JSON.stringify(_sessions)); }
+  if(_saveBlocked){ showToast(t('errStoreDamaged'),true); return; }
+  try{
+    pullForeign(localStorage.getItem(STORE));
+    if(_saveBlocked){ showToast(t('errStoreDamaged'),true); return; }
+    const raw=JSON.stringify(_sessions);
+    localStorage.setItem(STORE,raw);
+    _lastRaw=raw;
+  }
   catch(e){ showToast(t('errStorageFull'),true); }
 }
+
+// Another tab saved → refresh this one, without touching the QSO being typed.
+function onForeignStore(e){
+  if(e.key!==STORE||e.newValue===null) return;
+  const curId=_current&&_current.id, editId=_editingQso&&_editingQso._id;
+  pullForeign(e.newValue);
+  if(!curId){ renderHome(); return; }
+  if(!_sessions.some(s=>s.id===curId)){ _editingExisting=false; _editingQso=null; showHome(); return; }
+  if(editId&&!_current.qsos.some(q=>q._id===editId)) cancelEdit();
+  renderHdrInfo(); renderTable(); renderStats(); renderBandTabs();
+  if(!_editingQso) updateNrS();
+}
+
+function downloadRescue(){
+  dl(localStorage.getItem(RESCUE)||localStorage.getItem(STORE)||'','vhf-logger-rescue.txt');
+}
+function dismissRescue(){
+  if(!confirm(t('confirmRescueDel'))) return;
+  localStorage.removeItem(RESCUE);
+  if(_saveBlocked){ localStorage.removeItem(STORE); _lastRaw=null; _saveBlocked=false; }
+  saveSessions();
+  renderHome();
+}
+
 function syncCurrent(){
   if(!_current) return;
   _current.modified=Date.now();
@@ -1108,6 +1255,7 @@ function handleRestoreFile(input){
     const sessions=validateBackup(obj);
     if(!sessions){ showToast(t('errRestoreInvalid'),true); return; }
     if(!confirm(t('confirmRestore',{n:sessions.length}))) return;
+    sessions.forEach(s=>{ recalcQrb(s); recalcDupes(s); });
     _sessions=sessions;
     saveSessions();
     showHome();
@@ -1173,6 +1321,13 @@ function showSetup(){
   showScreen('screen-setup');
 }
 
+function renderHdrInfo(){
+  document.getElementById('hdrInfo').innerHTML=
+    `<span class="hdr-call">${htmlEsc(_current.myCall)}</span>`+
+    `<span>${htmlEsc(_current.myLoc)}</span>`+
+    `<span style="color:var(--dim)">${htmlEsc(_current.contest)}</span>`;
+}
+
 function showLogger(session){
   _current=session;
   if(_manualTime){
@@ -1182,10 +1337,7 @@ function showLogger(session){
     const mti=document.getElementById('inManualTime');
     if(mti) mti.value='';
   }
-  document.getElementById('hdrInfo').innerHTML=
-    `<span class="hdr-call">${htmlEsc(session.myCall)}</span>`+
-    `<span>${htmlEsc(session.myLoc)}</span>`+
-    `<span style="color:var(--dim)">${htmlEsc(session.contest)}</span>`;
+  renderHdrInfo();
   renderBandTabs();
   renderStats();
   renderTable();
@@ -1209,6 +1361,7 @@ function pauseSession(){
 function renderHome(){
   const el=document.getElementById('logList');
   document.querySelectorAll('[data-i18n]').forEach(e=>e.textContent=t(e.dataset.i18n));
+  document.getElementById('rescueBox').style.display=(_saveBlocked||localStorage.getItem(RESCUE))?'':'none';
   if(_sessions.length===0){
     el.innerHTML=`<div class="empty-state"><div class="empty-ico">📡</div>`+
       `<div class="empty-title">${htmlEsc(t('noLogs'))}</div>`+
@@ -1378,6 +1531,7 @@ function startSession(){
   if(_editingExisting){
     const newActiveBand=cfg.bands.find(b=>b.band===_current.activeBand)
       ? _current.activeBand : cfg.bands[0].band;
+    const locChanged=cfg.myLoc!==_current.myLoc;
     Object.assign(_current,{
       contest:cfg.contest,myCall:cfg.myCall,myLoc:cfg.myLoc,
       operator:cfg.operator,club:cfg.club,sect:cfg.sect,
@@ -1387,6 +1541,7 @@ function startSession(){
       rPoCo:cfg.rPoCo,rPhon:cfg.rPhon,
       bands:cfg.bands,activeBand:newActiveBand,
     });
+    if(locChanged) recalcQrb(_current,true);
     _editingExisting=false;
     syncCurrent();
     const btn=document.querySelector('[data-i18n="btnSaveSetup"]');
@@ -1437,10 +1592,10 @@ function isDupe(call,band,excludeId){
   const bc=baseCall(call);
   return _current.qsos.some(q=>q.band===band&&baseCall(q.call)===bc&&q._id!==excludeId);
 }
-function recalcDupes(){
-  if(!_current) return;
+function recalcDupes(session=_current){
+  if(!session) return;
   const seen=new Map();
-  for(const q of _current.qsos){
+  for(const q of session.qsos){
     if(!seen.has(q.band)) seen.set(q.band,new Set());
     const bc=baseCall(q.call);
     q.dupe=seen.get(q.band).has(bc);
@@ -1592,10 +1747,7 @@ function saveEditedQso(){
   if(!call){ showToast(t('errNoCall'),true); return; }
   const wwlRaw=document.getElementById('inWwl').value.trim().toUpperCase();
   const wwl=wwlRaw.length===6 ? wwlRaw.slice(0,4)+wwlRaw.slice(4).toLowerCase() : wwlRaw;
-  const myPos=locToLatLon(_current.myLoc);
-  const thPos=locToLatLon(wwl);
-  const qrb=(myPos&&thPos)?haversine(myPos.lat,myPos.lon,thPos.lat,thPos.lon):(_editingQso.qrb||0);
-  const brg=(myPos&&thPos)?calcBearing(myPos.lat,myPos.lon,thPos.lat,thPos.lon):_editingQso.brg;
+  const {qrb,brg}=qsoGeo(_current.myLoc,wwl)||{qrb:_editingQso.qrb||0,brg:_editingQso.brg};
   const rawDate=document.getElementById('editUtcDate').value.trim().replace(/\D/g,'')||_editingQso.utcDate;
   const rawTime=document.getElementById('editUtcTime').value.trim().replace(/\D/g,'')||_editingQso.utcTime;
   const utcDate=rawDate.slice(0,8).padEnd(8,'0');
@@ -1848,6 +2000,7 @@ function logQso(force=false){
     playWarnBeep();
     return;
   }
+  pullForeign(localStorage.getItem(STORE)); // another tab may have used the next serial already
   const band=_current.activeBand;
   let utcDate, utcTime;
   if(_manualTime){
@@ -1857,10 +2010,7 @@ function logQso(force=false){
     utcDate=`${now.getUTCFullYear()}${String(now.getUTCMonth()+1).padStart(2,'0')}${String(now.getUTCDate()).padStart(2,'0')}`;
     utcTime=`${String(now.getUTCHours()).padStart(2,'0')}${String(now.getUTCMinutes()).padStart(2,'0')}`;
   }
-  const myPos=locToLatLon(_current.myLoc);
-  const thPos=locToLatLon(wwl);
-  const qrb=(myPos&&thPos)?haversine(myPos.lat,myPos.lon,thPos.lat,thPos.lon):0;
-  const brg=(myPos&&thPos)?calcBearing(myPos.lat,myPos.lon,thPos.lat,thPos.lon):null;
+  const {qrb,brg}=qsoGeo(_current.myLoc,wwl)||{qrb:0,brg:null};
   const mode=document.getElementById('inMode').value;
   const rstS=document.getElementById('inRstS').value||(mode==='CW'?'599':'59');
   const rstR=document.getElementById('inRstR').value||(mode==='CW'?'599':'59');
@@ -1933,7 +2083,7 @@ function buildEdi(session,band){
   const dxSet=new Set();
   for(const q of valid){const m=baseCall(q.call).match(/^([A-Z]+[0-9])/);if(m)dxSet.add(m[1]);}
   const cDXCs=dxSet.size;
-  // IARU-R1 VHF: total score = sum of QRB (km), 1 pt/km, no multipliers
+  // IARU-R1 VHF: total score = sum of QSO points (whole km + 1, see qsoGeo), no multipliers
   const cToSc=cQSOP;
   const odx=valid.reduce((best,q)=>(!best||(q.qrb||0)>(best.qrb||0))?q:best,null);
   const cODXC=odx?`${odx.call};${(odx.wwl||'').toUpperCase()};${Math.round(odx.qrb||0)}`:';;0';
@@ -2319,12 +2469,9 @@ function importEdi(text){
       if((asl||'').trim()) bc.antHASL=(asl||'').trim();
     }
   }
-  const myPos=locToLatLon(_current.myLoc);
   let added=0;
   for(const q of qsos){
-    const thPos=locToLatLon(q.wwl);
-    const qrb=(myPos&&thPos)?haversine(myPos.lat,myPos.lon,thPos.lat,thPos.lon):(q.qrb||0);
-    const brg=(myPos&&thPos)?calcBearing(myPos.lat,myPos.lon,thPos.lat,thPos.lon):null;
+    const {qrb,brg}=qsoGeo(_current.myLoc,q.wwl)||{qrb:q.qrb||0,brg:null};
     _current.qsos.push({
       _id:genId(),band,mode:q.mode,call:q.call,wwl:q.wwl,
       rstS:q.rstS,rstR:q.rstR,nrS:q.nrS,nrR:q.nrR,
@@ -2369,6 +2516,7 @@ function init(){
   if(_statsOpen){ const sd=document.getElementById('statsDetail'); if(sd) sd.classList.add('open'); }
   document.querySelectorAll('[data-i18n]').forEach(el=>el.textContent=t(el.dataset.i18n));
   loadSessions();
+  if(typeof window!=='undefined') window.addEventListener('storage',onForeignStore);
   renderHome();
   loadBaseline();
   setupTableClickHandler();

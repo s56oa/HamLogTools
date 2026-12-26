@@ -543,3 +543,28 @@ describe('runCrosscheck — CW confusion', () => {
     assert.equal(s.cwPair, 'H↔S');
   });
 });
+
+describe('baseCall — prefix containing a digit', () => {
+  for(const [call, want] of [
+    ['9A/S51DI','9A/S51DI'], ['9A/S51BW/P','9A/S51BW'], ['S5/HA7MB','S5/HA7MB'], ['E7/9A7RR','E7/9A7RR'],
+    ['HB0/DL1ABC','HB0/DL1ABC'], ['IS0/DL1ABC/M','IS0/DL1ABC'], ['4O/S56OA','4O/S56OA'],
+    ['OE/S56OA/P','OE/S56OA'], ['S56OA/9A','S56OA'], ['W1AW/KH6','W1AW'], ['9A1AA/P','9A1AA'],
+    ['2E0ABC/P','2E0ABC'], ['3DA0XX/P','3DA0XX'], ['TM100A/P','TM100A'], ['S50/P','S50'],
+  ]) it(`${call} → ${want}`, () => assert.equal(baseCall(call), want));
+});
+
+describe('normBand — 70cm PBand values', () => {
+  for(const b of ['430 MHz','432 MHz','433 MHz','435 MHz','70cm'])
+    it(`${b} → 70cm`, () => assert.equal(ctx.normBand(b), '70cm'));
+});
+
+describe('crosscheck-baseline.json matches baseCall()', () => {
+  const calls = Object.keys(JSON.parse(fs.readFileSync(path.join(__dirname, 'crosscheck-baseline.json'), 'utf-8')).c);
+  it('every key is what the tool looks up', () =>
+    assert.deepEqual(calls.filter(c => baseCall(c) !== c), []));
+  it('no bare DXCC prefixes among the calls', () =>
+    assert.deepEqual(calls.filter(c => !/[0-9][A-Z0-9]*[A-Z]/.test(c.split('/').pop()) || c.length < 3), []));
+  it('the copy for the logger is identical', () =>
+    assert.ok(fs.readFileSync(path.join(__dirname, 'crosscheck-baseline.json'))
+      .equals(fs.readFileSync(path.join(__dirname, 'vhf-logger', 'crosscheck-baseline.json')))));
+});

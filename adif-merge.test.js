@@ -840,3 +840,33 @@ describe('parseADIF — re-merge safety (APP_ADIFMERGE_SRC)', () => {
     assert.equal(q.src, 'new.adi');
   });
 });
+
+describe('parseADIF — field length in bytes / CRLF inside values', () => {
+  const tail = '<BAND:2>2m <MODE:3>SSB <QSO_DATE:8>20260101 <TIME_ON:4>1200 <GRIDSQUARE:6>JN76AB <EOR>';
+  const rec  = (len, val, sep) => `x<EOH>\r\n<CALL:5>S50XX${sep}<NAME:${len}>${val}${sep}${tail}`;
+  const bytes = s => Buffer.byteLength(s);
+  const check = (txt, val) => {
+    const q = parseADIF(txt, 'f')[0];
+    assert.equal(q.band, '2m'); assert.equal(q.mode, 'SSB'); assert.equal(q.date, '20260101');
+    assert.equal(q.fields.NAME, val);
+  };
+  for(const sep of ['', ' ', '\r\n']) {
+    const s = JSON.stringify(sep);
+    it(`UTF-8 value, byte length, separator ${s}`, () => check(rec(bytes('Žiga Čuk'), 'Žiga Čuk', sep), 'Žiga Čuk'));
+    it(`UTF-8 value, character length, separator ${s}`, () => check(rec(8, 'Žiga Čuk', sep), 'Žiga Čuk'));
+    it(`multi-line value, CRLF = 2, separator ${s}`, () => check(rec(9, 'Ena\r\nDva1', sep), 'Ena\r\nDva1'));
+    it(`multi-line value, CRLF = 1, separator ${s}`, () => check(rec(8, 'Ena\r\nDva1', sep), 'Ena\r\nDva1'));
+  }
+  it('emoji, byte length', () => check(rec(bytes('Ana 📡'), 'Ana 📡', ''), 'Ana 📡'));
+  it('Latin-1 file read as UTF-8 (U+FFFD)', () => check(rec(6, 'M\uFFFDller', ''), 'M\uFFFDller'));
+  it('length beyond the end of data does not hang', () => assert.equal(parseADIF('<CALL:5>S50XX<NAME:999999>Žiga<EOR>', 'f').length <= 1, true));
+});
+
+describe('ADIF round trip keeps every field', () => {
+  it('adifField output of UTF-8 and multi-line values is parsed back unchanged', () => {
+    const f = {CALL:'S50XX', NAME:'Žiga Čuk', ADDRESS:'Ulica 1\r\n1000 Ljubljana', BAND:'2m', NOTES:'šđž'};
+    const txt = '<EOH>' + Object.entries(f).map(([k,v]) => adifField(k,v)).join('') + '<EOR>';
+    const got = parseADIF(txt, 'f')[0].fields;
+    for(const k of Object.keys(f)) assert.equal(got[k], f[k]);
+  });
+});

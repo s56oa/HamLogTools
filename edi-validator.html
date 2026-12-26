@@ -319,7 +319,7 @@ function locToLatLon(loc) {
 }
 
 function haversine(a, b) {
-  const R = 6371, toR = Math.PI / 180;
+  const toR = Math.PI / 180, R = 111.2 / toR; // IARU R1: 111.2 km per degree
   const dLat = (b[0] - a[0]) * toR, dLon = (b[1] - a[1]) * toR;
   const x = Math.sin(dLat/2)**2 + Math.cos(a[0]*toR)*Math.cos(b[0]*toR)*Math.sin(dLon/2)**2;
   return 2 * R * Math.asin(Math.sqrt(x));
@@ -570,8 +570,9 @@ function validate(text) {
         qrb !== '' && !isNaN(qrbNum) && qrbNum > 0 && dupe !== 'D') {
       const theirLL = locToLatLon(wwl.toUpperCase());
       if (theirLL) {
-        const calcKm = Math.round(haversine(myLatLon, theirLL));
-        if (calcKm > 0) {
+        const calcKm = Math.floor(haversine(myLatLon, theirLL)) + 1; // IARU R1 points: whole km + 1
+        // Same locator is skipped (MGM rules give 50 points); 1 km tolerance for logs that round.
+        if (calcKm > 1 && Math.abs(calcKm - qrbNum) > 1) {
           const pct = Math.round(Math.abs(calcKm - qrbNum) / calcKm * 100);
           if (pct > 10)
             warn(lineIdx, 'wQrbDeviation', {call, decl: qrbNum, calc: calcKm, pct});
