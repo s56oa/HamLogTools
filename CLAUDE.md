@@ -251,9 +251,10 @@ Single-file tools carry copies of shared functions; change all of them together.
 ## Documentation
 
 - `README.md` (English) and `README.sl.md` (Slovenian) are for users and say the same: change both. Links to tools go to the live site.
-- `_config.yml` sets the language and title of the Slovenian page on GitHub Pages. Do not set `theme` or `title` for the whole site there; the GitHub Pages defaults are used.
+- `_layouts/default.html` is the layout of jekyll-theme-primer 0.6.0, the version GitHub Pages uses, with one change: `<html lang>` takes `page.lang`. `_config.yml` sets that language and the title of the Slovenian page. Do not set `theme` or `title` for the whole site there; the GitHub Pages defaults are used.
 - `TESTING.md` says what each test file covers. Do not write test counts or file sizes anywhere; they go stale.
 - `Improvements.md` holds only open plans. When something is done, delete it there and describe it in `CHANGELOG.md`.
+- `.github/ISSUE_TEMPLATE/bug.yml` lists every tool; add a new one there too.
 - `release.test.js` checks that relative links and anchors in the documentation exist and that both READMEs list every tool.
 
 ---

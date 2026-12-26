@@ -173,7 +173,7 @@ Brez gradnje in odvisnosti. Vse teste poženeš z `node --test`.
 - [Improvements.md](Improvements.md) — načrti
 - [Specifikacija EDI](documentation/VHF_Handbook_V10_03_final_EDI.pdf) — iz priročnika IARU VHF Handbook
 
-Si našel napako? [Odpri prijavo](https://github.com/s56oa/HamLogTools/issues), po možnosti s kratkim vzorcem dnevnika.
+Si našel napako? [Odpri prijavo](https://github.com/s56oa/HamLogTools/issues/new/choose), po možnosti s kratkim vzorcem dnevnika.
 
 ## Licenca
 
