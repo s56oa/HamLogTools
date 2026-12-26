@@ -111,15 +111,18 @@ rstS, rstR, cabMode, freqKHz, exchR, exchS, src, fields (all ADIF tags uppercase
 
 **Default RST (`dfltRST`):** `CW`, `DG`, `RY` → `'599'`; all others → `'59'`.
 
-**Exchange extraction priority chain (`extractExchR`):** `CQZONE` (CQ WW SSB/CW/RTTY) · `ITUZ` (IARU HF) · `STATE` (ARRL DX) · `GRIDSQUARE` uppercased (IARU VHF) · `SRX_STRING`/`SRX` (WPX + GENERIC) → `''`.
+**Exchange extraction priority chain (`extractExchR`):** `receivedExch()`: `SRX_STRING` → `SRX` if usable for the contest (leading RST dropped), then the fallback tag — CQ WW: zone 1–40, `CQZ`/`CQZONE` · IARU HF: zone 1–90 or society, `ITUZ` · ARRL DX: text with a letter, `STATE` · `SRX` serial + `GRIDSQUARE`, e.g. `007 JN76AR` (IARU VHF; no official R1 template exists) · `SRX_STRING`/`SRX` (WPX + GENERIC) → `''`.
 
 **Key invariants:**
-- `exchS=''` on a QSO means use the header-level sent-exchange default; non-empty overrides per-row.
+- `exchS=''` on a QSO means use the header-level sent-exchange default; non-empty overrides per-row. Always read it through `sentExch()` — for IARU VHF it adds the QSO's own `STX` serial to the locator.
+- Manual exchange edits live in `q.edits[exchRcvdField]` and are re-applied by `applyExchange()`; `finishLoad()` initialises only newly added QSOs.
+- `cabFreq()` writes kHz on HF and a band designator (`144`, `432`, `1.2G` …) from 50 MHz up, per Cabrillo v3.
+- `exportCAB()` sorts by `timeKey()`; Cabrillo requires chronological QSO lines.
 - `buildFilename()` returns `CALL_contestid.cab`.
 - Header panel collapsible (open by default); all standard Cabrillo header fields exposed as inputs.
 - `BAND_KHZ` table maps band strings to kHz centre frequencies for when ADIF has no `FREQ` field.
 
-**Tests:** `adif2cab.test.js` — 206 tests, 32 groups (`modeToCAB` ×5, `dfltRST`, `freqToKHz` ×2, `parseADIF` ×3, `extractExchR` ×9, `formatCabDate`, `buildQSOLine` ×5, `htmlEsc`, `cabModeBadge`, `modeBadge`, `CONTESTS` structure, `I18N`).
+**Tests:** `adif2cab.test.js` — 294 tests, 40 groups (`modeToCAB` ×5, `dfltRST`, `freqToKHz` ×2, `parseADIF` ×3, `extractExchR` ×9, `formatCabDate`, `buildQSOLine` ×5, `htmlEsc`, `cabModeBadge`, `modeBadge`, `CONTESTS` structure, `I18N`).
 
 ---
 

@@ -287,8 +287,9 @@ Open the file in any modern browser — no installation required.
 - **Inline editing** — correct RST sent/received and exchange fields per QSO before export
 - **Empty-field warnings** — missing CALLSIGN header or missing exchange values trigger a toast warning; export proceeds with empty values
 - **Cabrillo v3 mode mapping** — spec-correct: `PH` (SSB/AM), `CW`, `FM` (separate category), `RY` (RTTY), `DG` (all other digital)
-- **Frequency column** — uses ADIF `FREQ` field (MHz → kHz); falls back to band-centre kHz if absent
-- **Exchange per contest:** CQ WW SSB/CW/RTTY → CQ zone (`CQZONE`), IARU HF → ITU zone / HQ (`ITUZ`), IARU VHF → Maidenhead locator (`GRIDSQUARE`, uppercased), CQ WPX → serial number (`STX`/`SRX_STRING`), ARRL DX → state/province (`STATE`), Generic → exchange string (`SRX_STRING` / `SRX`)
+- **Frequency column** — uses ADIF `FREQ` field (MHz → kHz); falls back to band-centre kHz if absent; the export writes kHz on HF and the Cabrillo band designator (`144`, `432`, `1.2G` …) from 50 MHz up
+- **Chronological export** — QSO lines are sorted by date and time regardless of file or table order
+- **Exchange per contest:** CQ WW SSB/CW/RTTY → CQ zone as received (`SRX_STRING`/`SRX`), else `CQZ`/`CQZONE`, IARU HF → received ITU zone or HQ society, else `ITUZ`, IARU VHF → serial number + Maidenhead locator (`STX`/`SRX` + `MY_GRIDSQUARE`/`GRIDSQUARE`), CQ WPX → serial number (`STX`/`SRX_STRING`), ARRL DX → received state/province, else `STATE`, Generic → exchange string (`SRX_STRING` / `SRX`)
 - **Bilingual UI** — Slovenian and English
 - **Dark/light theme** toggle with `localStorage` persistence
 
@@ -527,7 +528,7 @@ node --test --test-reporter=spec edi-validator.test.js
 | `adif-qrz-filter.test.js` | 48 | 4 (`parseAdif`, `extractField`, `usesQslBuro` ×3, `cache`) |
 | `vhf-logger/vhf-logger.test.js` | 333 | 34 (`baseCall`, `normBand`, `locToLatLon`, `haversine`, `calcBearing`, `levenshtein`, `isDupe`, `recalcDupes`, `buildEdi`, `lookupCall`, `computeLogStats`, `toAscii`, `exportSlug`, `computeXFlags`, `sessionEdit`, `parseEdiForImport`, `makeZip`, `bandColors`, `manualTime`, `backup`, `I18N`) |
 | `adif-stats.test.js` | 183 | 28 (`lookupCall`, `normBand`, `normMode`, `locToLatLon`, `haversine`, `parseADIF` ×3, `computeStats` ×7, `applyFilters`, `fmtDate`, `fmtMonth`, `htmlEsc`, `svgHBar`, `svgVBar`, `color helpers` ×4, `I18N`) |
-| `adif2cab.test.js` | 206 | 32 (`modeToCAB` ×5, `dfltRST`, `freqToKHz` ×2, `parseADIF` ×3, `extractExchR` ×9, `formatCabDate`, `buildQSOLine` ×5, `htmlEsc`, `cabModeBadge`, `modeBadge`, `CONTESTS` structure, `I18N`) |
+| `adif2cab.test.js` | 294 | 40 (`modeToCAB` ×5, `dfltRST`, `freqToKHz` ×2, `parseADIF` ×3, `extractExchR` ×9, `formatCabDate`, `buildQSOLine` ×5, `htmlEsc`, `cabModeBadge`, `modeBadge`, `CONTESTS` structure, `I18N`) |
 | `edi-validator.test.js` | 129 | 24 (`locToLatLon`, `haversine`, `validate — clean EDI`, `validate — structure`, `validate — non-spec keywords`, `validate — header formats`, `validate — ZRS mandatory fields`, `validate — QSO count`, `validate — QSO field count`, `validate — QSO date`, `validate — QSO time`, `validate — QSO mode`, `validate — QSO dupe flag`, `validate — QSO WWL format`, `validate — QRB deviation`, `validate — line length`, `validate — non-ASCII characters`, `validate — duplicate keywords`, `validate — QSO date day`, `validate — QSO date range`, `validate — QSO RST format`, `validate — SAntH format`, `I18N`) |
 
 See [TESTING.md](TESTING.md) for full test documentation.
@@ -840,8 +841,9 @@ Datoteko odpri v katerem koli sodobnem brskalniku — namestitev ni potrebna.
 - **Urejanje v živo** — popravi RST oddano/sprejeto in polja izmenjave per QSO pred izvozom
 - **Opozorila za prazna polja** — manjkajoč CALLSIGN v glavi ali manjkajoča polja izmenjave sprožijo toast opozorilo; izvoz se nadaljuje s praznimi vrednostmi
 - **Mapiranje načinov Cabrillo v3** — skladno s specifikacijo: `PH` (SSB/AM), `CW`, `FM` (ločena kategorija), `RY` (RTTY), `DG` (vsi ostali digitalni načini)
-- **Stolpec frekvence** — uporablja ADIF polje `FREQ` (MHz → kHz); v primeru odsotnosti pade na center pasu
-- **Izmenjava per tekmovanje:** CQ WW SSB/CW/RTTY → CQ cona (`CQZONE`), IARU HF → ITU cona / HQ (`ITUZ`), IARU VHF → Maidenhead lokator (`GRIDSQUARE`, v velikih črkah), CQ WPX → serijska številka (`STX`/`SRX_STRING`), ARRL DX → država/provinca (`STATE`), Splošno → niz izmenjave (`SRX_STRING` / `SRX`)
+- **Stolpec frekvence** — uporablja ADIF polje `FREQ` (MHz → kHz); v primeru odsotnosti pade na center pasu; v izvozu so na HF kHz, od 50 MHz naprej pa oznaka pasu Cabrillo (`144`, `432`, `1.2G` …)
+- **Časovni vrstni red** — vrstice QSO so v izvozu urejene po datumu in času, ne glede na vrstni red datotek ali tabele
+- **Izmenjava per tekmovanje:** CQ WW SSB/CW/RTTY → sprejeta CQ cona (`SRX_STRING`/`SRX`), sicer `CQZ`/`CQZONE`, IARU HF → sprejeta ITU cona ali društvo HQ, sicer `ITUZ`, IARU VHF → zaporedna številka + Maidenhead lokator (`STX`/`SRX` + `MY_GRIDSQUARE`/`GRIDSQUARE`), CQ WPX → serijska številka (`STX`/`SRX_STRING`), ARRL DX → sprejeta država/provinca, sicer `STATE`, Splošno → niz izmenjave (`SRX_STRING` / `SRX`)
 - **Dvojezični vmesnik** — slovenščina in angleščina
 - **Temna/svetla tema** s shranitvijo v `localStorage`
 
@@ -1080,7 +1082,7 @@ node --test --test-reporter=spec edi-validator.test.js
 | `adif-qrz-filter.test.js` | 48 | 4 (`parseAdif`, `extractField`, `usesQslBuro` ×3, `cache`) |
 | `vhf-logger/vhf-logger.test.js` | 333 | 34 (`baseCall`, `normBand`, `locToLatLon`, `haversine`, `calcBearing`, `levenshtein`, `isDupe`, `recalcDupes`, `buildEdi`, `lookupCall`, `computeLogStats`, `toAscii`, `exportSlug`, `computeXFlags`, `sessionEdit`, `parseEdiForImport`, `makeZip`, `bandColors`, `manualTime`, `backup`, `I18N`) |
 | `adif-stats.test.js` | 183 | 28 (`lookupCall`, `normBand`, `normMode`, `locToLatLon`, `haversine`, `parseADIF` ×3, `computeStats` ×7, `applyFilters`, `fmtDate`, `fmtMonth`, `htmlEsc`, `svgHBar`, `svgVBar`, `color helpers` ×4, `I18N`) |
-| `adif2cab.test.js` | 206 | 32 (`modeToCAB` ×5, `dfltRST`, `freqToKHz` ×2, `parseADIF` ×3, `extractExchR` ×9, `formatCabDate`, `buildQSOLine` ×5, `htmlEsc`, `cabModeBadge`, `modeBadge`, `CONTESTS` struktura, `I18N`) |
+| `adif2cab.test.js` | 294 | 40 (`modeToCAB` ×5, `dfltRST`, `freqToKHz` ×2, `parseADIF` ×3, `extractExchR` ×9, `formatCabDate`, `buildQSOLine` ×5, `htmlEsc`, `cabModeBadge`, `modeBadge`, `CONTESTS` struktura, `I18N`) |
 | `edi-validator.test.js` | 129 | 24 (`locToLatLon`, `haversine`, `validate — clean EDI`, `validate — structure`, `validate — non-spec keywords`, `validate — header formats`, `validate — ZRS mandatory fields`, `validate — QSO count`, `validate — QSO field count`, `validate — QSO date`, `validate — QSO time`, `validate — QSO mode`, `validate — QSO dupe flag`, `validate — QSO WWL format`, `validate — QRB deviation`, `validate — line length`, `validate — non-ASCII characters`, `validate — duplicate keywords`, `validate — QSO date day`, `validate — QSO date range`, `validate — QSO RST format`, `validate — SAntH format`, `I18N`) |
 
 Celotna dokumentacija je v [TESTING.md](TESTING.md).
