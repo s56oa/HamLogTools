@@ -2,6 +2,15 @@
 
 Prvi razdelek je besedilo naslednje oziroma zadnje izdaje. Starejše različice: [Releases](https://github.com/s56oa/HamLogTools/releases).
 
+## Naslednja izdaja
+
+### adif2cab
+
+- **Ročno popravljene izmenjave** ostanejo ob dodajanju datotek in menjavi tekmovanja.
+- **Zveze so v izvozu urejene po času**, kot zahteva Cabrillo.
+- **Frekvence od 50 MHz naprej** so zapisane z oznako pasu (`144`, `432`, `1.2G`, `10G`), ne v kHz.
+- **IARU VHF:** izmenjava vsebuje zaporedno številko in lokator; če kateri manjka, orodje opozori.
+
 ## v1.18 — Pravilno točkovanje in varnejši logger
 
 Priporočena nadgradnja za vse, ki uporabljajo `vhf-logger` ali `edi2adif`.

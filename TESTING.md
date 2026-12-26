@@ -16,7 +16,7 @@ All tests run in Node.js using the built-in `node:test` runner — no external d
 | `adif-qrz-filter.test.js` | `adif-qrz-filter.js` | 48 | 4 |
 | `vhf-logger/vhf-logger.test.js` | `vhf-logger/vhf-logger.html` | 333 | 34 |
 | `adif-stats.test.js` | `adif-stats.html` | 183 | 28 |
-| `adif2cab.test.js` | `adif2cab.html` | 206 | 32 |
+| `adif2cab.test.js` | `adif2cab.html` | 269 | 37 |
 | `edi-validator.test.js` | `edi-validator.html` | 129 | 24 |
 | `release.test.js` | all / vsa | 13 | 2 |
 
@@ -207,7 +207,7 @@ Vsi testi tečejo v Node.js z vgrajenim izvajalcem `node:test` — brez zunanjih
 | `adif-qrz-filter.test.js` | `adif-qrz-filter.js` | 48 | 4 |
 | `vhf-logger/vhf-logger.test.js` | `vhf-logger/vhf-logger.html` | 333 | 34 |
 | `adif-stats.test.js` | `adif-stats.html` | 183 | 28 |
-| `adif2cab.test.js` | `adif2cab.html` | 206 | 32 |
+| `adif2cab.test.js` | `adif2cab.html` | 269 | 37 |
 | `edi-validator.test.js` | `edi-validator.html` | 129 | 24 |
 | `release.test.js` | all / vsa | 13 | 2 |
 
@@ -1105,7 +1105,7 @@ Tests the four pure grid-map color helper functions exposed by `adif-stats.html`
 
 ---
 
-## `adif2cab.test.js` — 206 tests · 32 groups
+## `adif2cab.test.js` — 269 tests · 37 groups
 
 Covers the pure logic of `adif2cab.html`: Cabrillo mode mapping, RST defaults, frequency conversion, ADIF parsing, exchange extraction per contest, QSO line formatting, XSS escaping, badge helpers, CONTESTS array structure, and i18n key completeness.
 
@@ -2271,7 +2271,7 @@ Testira štiri čiste barvne pomočnike grid mape razkrije `adif-stats.html`.
 
 ---
 
-## `adif2cab.test.js` — 206 testov · 32 skupin
+## `adif2cab.test.js` — 269 testov · 37 skupin
 
 Pokriva čisto logiko `adif2cab.html`: preslikavo načinov Cabrillo, privzete RST, pretvorbo frekvence, razčlenjevanje ADIF, ekstrakcijo izmenjave per tekmovanje, formatiranje vrstic QSO, XSS ubežanje, pomočnike za značke, strukturo polja CONTESTS in celovitost i18n ključev.
 

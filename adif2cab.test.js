@@ -593,19 +593,19 @@ describe('buildQSOLine — structure', () => {
     assert.ok(line.startsWith('QSO:     0 '), `got: ${line}`);
   });
 
-  it('VHF freq 144300 padded to 7 chars', () => {
+  it('144300 kHz → band designator 144', () => {
     const line = buildQSOLine(makeQso({ freqKHz:144300 }), CQ_WW_CONTEST, 'S56OA', '15');
-    assert.ok(line.startsWith('QSO:  144300 '), `got: ${line}`);
+    assert.ok(line.startsWith('QSO:   144 PH '), `got: ${line}`);
   });
 
-  it('UHF freq 432200 padded to 7 chars', () => {
+  it('432200 kHz → 432', () => {
     const line = buildQSOLine(makeQso({ freqKHz:432200 }), CQ_WW_CONTEST, 'S56OA', '15');
-    assert.ok(line.startsWith('QSO:  432200 '), `got: ${line}`);
+    assert.ok(line.startsWith('QSO:   432 PH '), `got: ${line}`);
   });
 
-  it('SHF freq 1296100 — 7-char field exactly', () => {
+  it('1296100 kHz → 1.2G', () => {
     const line = buildQSOLine(makeQso({ freqKHz:1296100 }), CQ_WW_CONTEST, 'S56OA', '15');
-    assert.ok(line.startsWith('QSO: 1296100 '), `got: ${line}`);
+    assert.ok(line.startsWith('QSO:  1.2G PH '), `got: ${line}`);
   });
 });
 
@@ -890,4 +890,138 @@ describe('parseADIF — field length in bytes / CRLF inside values', () => {
   it('emoji, byte length', () => check(rec(bytes('Ana 📡'), 'Ana 📡', ''), 'Ana 📡'));
   it('Latin-1 file read as UTF-8 (U+FFFD)', () => check(rec(6, 'M\uFFFDller', ''), 'M\uFFFDller'));
   it('length beyond the end of data does not hang', () => assert.equal(parseADIF('<CALL:5>S50XX<NAME:999999>Žiga<EOR>', 'f').length <= 1, true));
+});
+
+// ═════════════════════════════════════════════════════════════════════════════
+//  Cabrillo v3 frequency, IARU VHF exchange, whole path load → edit → export
+// ═════════════════════════════════════════════════════════════════════════════
+
+describe('cabFreq — kHz on HF, band designator from 50 MHz up', () => {
+  for(const [mhz, want] of [['1.825','1825'],['14.21','14210'],['29.6','29600'],['50.15','50'],['70.2','70'],['144.3','144'],['145.5','144'],
+    ['222.1','222'],['432.2','432'],['435','432'],['902.1','902'],['1296.2','1.2G'],['2320.1','2.3G'],['3400.1','3.4G'],['5760.1','5.7G'],
+    ['10368.1','10G'],['24048.1','24G'],['47088.1','47G'],['76032.1','75G'],['122250.1','122G'],['134928.1','134G'],['241000.1','241G']])
+    it(`${mhz} MHz → ${want}`, () => assert.equal(ctx.cabFreq({ freqKHz: freqToKHz({ fields:{ FREQ:mhz } }) }), want));
+  for(const [band, want] of [['6m','50'],['2m','144'],['70cm','432'],['23cm','1.2G'],['13cm','2.3G'],['9cm','3.4G'],['6cm','5.7G'],['3cm','10G'],
+    ['1.25cm','24G'],['6mm','47G'],['4mm','75G'],['2.5mm','122G'],['2mm','134G'],['1mm','241G'],['20m','14200']])
+    it(`no FREQ, band ${band} → ${want}`, () => assert.equal(ctx.cabFreq({ band, freqKHz: freqToKHz({ fields:{}, band }) }), want));
+  it('FREQ outside every band falls back to BAND', () => assert.equal(ctx.cabFreq({ band:'2m', freqKHz:116300 }), '144'));
+});
+
+describe('IARU-VHF — serial number and locator', () => {
+  const R = f => extractExchR(f, 'IARU-VHF');
+  const VHF = _getContests().find(c => c.id === 'IARU-VHF');
+  const S = (fields, dflt = '') => ctx.sentExch({ exchS:'', fields }, VHF, dflt);
+  it('SRX + GRIDSQUARE', () => assert.equal(R({ SRX:'7', GRIDSQUARE:'JN76ar' }), '007 JN76AR'));
+  it('four-digit serial is kept', () => assert.equal(R({ SRX:'1234', GRIDSQUARE:'JN76AR' }), '1234 JN76AR'));
+  it('both in SRX_STRING', () => assert.equal(R({ SRX_STRING:'012 jn76ar' }), '012 JN76AR'));
+  it('8-character locator is cut to 6', () => assert.equal(R({ SRX:'1', GRIDSQUARE:'JN76AR55' }), '001 JN76AR'));
+  it('serial 0 means not received', () => assert.equal(R({ SRX:'0', GRIDSQUARE:'JN76AR' }), 'JN76AR'));
+  it('sent: STX + MY_GRIDSQUARE', () => assert.equal(S({ STX:'3', MY_GRIDSQUARE:'JN65ar' }), '003 JN65AR'));
+  it('sent: locator from the header wins', () => assert.equal(S({ STX:'3', MY_GRIDSQUARE:'JN65AR' }, 'jn76pb'), '003 JN76PB'));
+  it('complete only with both parts', () => {
+    assert.equal(ctx.exchOk('007 JN76AR', 'IARU-VHF'), true);
+    assert.equal(ctx.exchOk('JN76AR', 'IARU-VHF'), false);
+    assert.equal(ctx.exchOk('007', 'IARU-VHF'), false);
+    assert.equal(ctx.exchOk('14', 'CQ-WW-SSB'), true);
+  });
+  it('QSO line: RST, serial, locator on both sides', () => {
+    const f = { STX:'3', MY_GRIDSQUARE:'JN65AR', SRX:'7', GRIDSQUARE:'JN76AR' };
+    const line = buildQSOLine(makeQso({ freqKHz:144300, fields:f, exchR:R(f) }), VHF, 'S56OA', '');
+    assert.match(line, /^QSO:   144 PH 2024-10-26 1200 S56OA +59  003 JN65AR +G3ABC +57  007 JN76AR +0$/);
+  });
+});
+
+function openApp(contest = 'CQ-WW-SSB') {
+  const els = {}, out = {};
+  const mk = () => ({ style:{}, dataset:{}, value:'', textContent:'', innerHTML:'', checked:false, options:[1], add(){}, remove(){}, click(){},
+    addEventListener(){}, classList:{ add(){}, remove(){}, toggle(){}, contains:()=>false } });
+  const c = vm.createContext({ console, setTimeout:()=>0, clearTimeout(){}, Option: class{},
+    URL:{ createObjectURL:()=>'', revokeObjectURL(){} }, Blob: class{ constructor(p){ out.text = p.join(''); } },
+    localStorage:{ getItem:()=>null, setItem(){} },
+    document:{ getElementById:id=>els[id]??=mk(), documentElement:{ dataset:{} }, querySelectorAll:()=>[], querySelector:()=>null, createElement:mk, addEventListener(){} } });
+  vm.runInContext(jsSrc, c);
+  const run = s => vm.runInContext(s, c);
+  const el = id => (run(`document.getElementById('${id}')`), els[id]);
+  el('hfContest').value = contest; el('hfCall').value = 'S56OA';
+  const app = { run, el,
+    load(txt, name = 'a.adi'){ c._txt = txt; run(`_sources.push({name:'${name}',color:'x'});_all.push(...parseADIF(_txt,'${name}'));finishLoad()`); },
+    contest(id){ el('hfContest').value = id; run('onContestChange()'); },
+    edit(call, field, v, commit = true){
+      c._td = { ...mk(), _i:null, appendChild(x){ this._i = x; }, querySelector(){ return this._i; } };
+      run(`(()=>{ const q=_all.find(q=>q.call==='${call}'); const mk=document.createElement; document.createElement=()=>({focus(){},select(){},addEventListener(){}}); startEdit(_td,q._idx,'${field}'); document.createElement=mk; })()`);
+      if(v !== undefined) c._td._i.value = v;
+      if(commit) run('commitEdit()');
+    },
+    q: call => run(`_all.find(q=>q.call==='${call}')`),
+    lines(){ run('exportCAB()'); return out.text.split('\n').filter(l => l.startsWith('QSO:')); } };
+  return app;
+}
+const rec = (call, time, extra = {}) => adif({ CALL:call, BAND:'20m', MODE:'SSB', QSO_DATE:'20241026', TIME_ON:time, ...extra }, false);
+
+describe('manual exchanges are not lost', () => {
+  const start = c => { const A = openApp(c); A.load(rec('DL1ABC','1200',{ CQZONE:'14' }) + rec('OE5XYZ','1201',{ CQZONE:'15' })); return A; };
+  it('after adding another file', () => {
+    const A = start(); A.edit('DL1ABC','exchR','33'); A.edit('DL1ABC','exchS','16'); A.edit('OE5XYZ','call','OE5XYY');
+    A.load(rec('9A1AA','1202',{ CQZONE:'15' }), 'b.adi');
+    assert.equal(A.q('DL1ABC').exchR, '33'); assert.equal(A.q('DL1ABC').exchS, '16');
+    assert.equal(A.q('9A1AA').exchR, '15'); assert.ok(A.q('OE5XYY'));
+  });
+  it('deselected QSO stays deselected after a call edit and another file', () => {
+    const A = start(); A.run(`_desel.add(_all[1]._key)`); A.edit('OE5XYZ','call','OE5XYY'); A.load(rec('9A1AA','1202'), 'b.adi');
+    assert.deepEqual(A.lines().map(l => l.match(/S56OA +59 +(\S+)/)[1]), ['DL1ABC','9A1AA']);
+  });
+  it('after switching between contests with the same exchange', () => {
+    const A = start(); A.edit('DL1ABC','exchR','33'); A.contest('CQ-WW-CW'); assert.equal(A.q('DL1ABC').exchR, '33');
+  });
+  it('a zone does not leak into another exchange and returns afterwards', () => {
+    const A = start(); A.edit('DL1ABC','exchR','33'); A.contest('ARRL-DX');
+    assert.equal(A.q('DL1ABC').exchR, ''); A.contest('CQ-WW-SSB'); assert.equal(A.q('DL1ABC').exchR, '33');
+  });
+  it('a deliberately cleared exchange stays cleared', () => {
+    const A = start(); A.edit('DL1ABC','exchR',''); A.load(rec('9A1AA','1202'), 'b.adi'); assert.equal(A.q('DL1ABC').exchR, '');
+  });
+  it('a cell still open when another file arrives is saved', () => {
+    const A = start(); A.edit('DL1ABC','exchR','33',false); A.load(rec('9A1AA','1202'), 'b.adi'); assert.equal(A.q('DL1ABC').exchR, '33');
+  });
+  it('opening a cell without a change does not freeze the header default', () => {
+    const A = start(); A.el('hfExchSent').value = '15'; A.edit('DL1ABC','exchS'); assert.equal(A.q('DL1ABC').exchS, '');
+  });
+});
+
+describe('export order', () => {
+  const calls = A => A.lines().map(l => l.match(/S56OA +59 +(\S+)/)[1]);
+  it('newest-first log and a second file are exported chronologically', () => {
+    const A = openApp(); A.load(rec('C3','1300') + rec('A1','0905')); A.load(rec('B2','1000') + rec('D4','0001',{ QSO_DATE:'20241027' }), 'b.adi');
+    assert.deepEqual(calls(A), ['A1','B2','C3','D4']);
+  });
+  it('table sorting does not change it', () => {
+    const A = openApp(); A.load(rec('A1','1300') + rec('B2','0905')); A.run('setSort(3)'); A.el('onlySelected').checked = true;
+    assert.deepEqual(calls(A), ['B2','A1']);
+  });
+  it('seconds decide within a minute, equal times keep the log order', () => {
+    const A = openApp(); A.load(rec('B2','120040') + rec('A1','120010') + rec('Z9','1300') + rec('C3','1300'));
+    assert.deepEqual(calls(A), ['A1','B2','Z9','C3']);
+  });
+  it('table sorted by date also follows time', () => {
+    const A = openApp(); A.load(rec('B2','1300') + rec('A1','0905'));
+    assert.equal(A.run('_filtered.map(q=>q.call).join()'), 'A1,B2');
+  });
+});
+
+describe('IARU-VHF export from an ADIF log', () => {
+  const vhf = (x = {}) => ({ BAND:'70cm', FREQ:'432.2', STX:'1', SRX:'12', GRIDSQUARE:'JN58AA', MY_GRIDSQUARE:'JN65AR', ...x });
+  it('complete line', () => {
+    const A = openApp('IARU-VHF'); A.load(rec('DL1ABC','1200',vhf()));
+    assert.equal(A.lines()[0].replace(/ +/g,' '), 'QSO: 432 PH 2024-10-26 1200 S56OA 59 001 JN65AR DL1ABC 59 012 JN58AA 0');
+    assert.match(A.el('toast').textContent, /izvožen/);
+  });
+  for(const [what, x] of [['received serial',{ SRX:'' }],['sent serial',{ STX:'' }],['locator',{ GRIDSQUARE:'' }]])
+    it(`missing ${what} → warning`, () => {
+      const A = openApp('IARU-VHF'); A.load(rec('DL1ABC','1200',vhf(x))); A.lines();
+      assert.match(A.el('toast').textContent, /nepopolna izmenjava pri 1 QSO/);
+    });
+  it('correction is stored in upper case', () => {
+    const A = openApp('IARU-VHF'); A.load(rec('DL1ABC','1200',vhf({ SRX:'' }))); A.edit('DL1ABC','exchR','012 jn58ab');
+    assert.equal(A.q('DL1ABC').exchR, '012 JN58AB');
+  });
 });

@@ -420,9 +420,10 @@ const CONTESTS = [
     exchRcvdLbl:{sl:'CQ cona (sprejeta)',en:'CQ Zone (Rcvd)'},
     exchRcvdField:'CQZONE', exchW:4 },
   { id:'IARU-VHF', name:'IARU VHF',
-    exchSentLbl:{sl:'Lokator (oddan)',   en:'Locator (Sent)'},
-    exchRcvdLbl:{sl:'Lokator (sprejet)',en:'Locator (Rcvd)'},
-    exchRcvdField:'GRIDSQUARE', exchW:6 },
+    exchHdrLbl: {sl:'Lokator (oddan)',   en:'Locator (Sent)'}, // header: the serial comes from each QSO
+    exchSentLbl:{sl:'Št. + lokator (odd.)',en:'Nr + Locator (Sent)'},
+    exchRcvdLbl:{sl:'Št. + lokator (spr.)',en:'Nr + Locator (Rcvd)'},
+    exchRcvdField:'GRIDSQUARE', exchW:11 },
   { id:'CQ-WPX-SSB', name:'CQ WPX SSB',
     exchSentLbl:{sl:'Ser. štev. (odd.)',en:'Serial Nr (Sent)'},
     exchRcvdLbl:{sl:'Ser. štev. (spr.)',en:'Serial Nr (Rcvd)'},
@@ -456,7 +457,7 @@ sl:{
   thRstS:'RST odd.', thExchS:'Izm. odd.', thRstR:'RST spr.', thExchR:'Izm. spr.', thSrc:'Datoteka',
   toastCab:'Cabrillo izvožen', toastNoQso:'Ni zvez za izvoz',
   errNoCall:'Vnesi CALLSIGN v Cabrillo header', errAdif:'Napaka pri branju ADIF',
-  warnMissExch:'Prazna izmenjava pri {n} QSO',
+  warnMissExch:'Prazna ali nepopolna izmenjava pri {n} QSO',
   editHint:'Klikni za urejanje', errCall:'Napačen klicni znak',
 },
 en:{
@@ -474,7 +475,7 @@ en:{
   thRstS:'RST Sent', thExchS:'Exch Sent', thRstR:'RST Rcvd', thExchR:'Exch Rcvd', thSrc:'File',
   toastCab:'Cabrillo exported', toastNoQso:'No QSOs to export',
   errNoCall:'Enter CALLSIGN in Cabrillo header', errAdif:'ADIF read error',
-  warnMissExch:'Empty exchange for {n} QSO(s)',
+  warnMissExch:'Empty or incomplete exchange for {n} QSO(s)',
   editHint:'Click to edit', errCall:'Invalid callsign',
 }};
 let _lang = 'sl';
@@ -494,8 +495,22 @@ function setLang(l){
 const BAND_KHZ = {
   '160m':1825,'80m':3700,'60m':5357,'40m':7100,'30m':10125,
   '20m':14200,'17m':18100,'15m':21200,'12m':24940,'10m':28500,
-  '6m':50200,'4m':70200,'2m':144300,'70cm':432200,'23cm':1296100,
+  '6m':50200,'4m':70200,'2m':144300,'1.25m':222100,'70cm':432200,'33cm':902100,'23cm':1296100,
+  '13cm':2320100,'9cm':3400100,'6cm':5760100,'3cm':10368100,'1.25cm':24048100,'6mm':47088100,
+  '4mm':76032100,'2.5mm':122250100,'2mm':134928100,'1mm':241000100,
 };
+// Cabrillo v3: actual kHz on HF, a band designator from 50 MHz up. [from MHz, to MHz, designator]
+const CAB_BANDS = [
+  [50,54,'50'],[70,71,'70'],[144,148,'144'],[222,225,'222'],[420,450,'432'],[902,928,'902'],
+  [1240,1300,'1.2G'],[2300,2450,'2.3G'],[3300,3500,'3.4G'],[5650,5925,'5.7G'],[10000,10500,'10G'],
+  [24000,24250,'24G'],[47000,47200,'47G'],[75500,81500,'75G'],[119980,123000,'122G'],
+  [134000,149000,'134G'],[241000,250000,'241G'],[300000,Infinity,'LIGHT'],
+];
+function cabFreq(q){
+  const find = khz => (CAB_BANDS.find(([lo,hi]) => khz >= lo*1000 && khz <= hi*1000)||[])[2];
+  const khz = q.freqKHz||0;
+  return find(khz) || (khz > 30000 && find(BAND_KHZ[q.band])) || String(khz);
+}
 function freqToKHz(q){
   const f = parseFloat(q.fields && q.fields.FREQ);
   if(f > 0) return Math.round(f * 1000);
@@ -612,6 +627,22 @@ function parseADIF(text, filename){
 // ════════════════════════════════════════
 //  EXCHANGE EXTRACTION
 // ════════════════════════════════════════
+// Last positive number / first Maidenhead locator found among the values.
+function serialOf(...vals){
+  for(const v of vals){
+    const n = String(v||'').trim().split(/[\s,;]+/).filter(x => /^\d+$/.test(x) && +x > 0).pop();
+    if(n) return String(+n).padStart(3,'0');
+  }
+  return '';
+}
+function locatorOf(...vals){
+  for(const v of vals)
+    for(const x of String(v||'').toUpperCase().split(/[\s,;]+/))
+      if(/^[A-R]{2}\d{2}([A-X]{2}(\d{2})?)?$/.test(x)) return x.slice(0,6);
+  return '';
+}
+const joinExch = (...parts) => parts.filter(Boolean).join(' ');
+
 function extractExchR(fields, contestId){
   switch(contestId){
     case 'CQ-WW-SSB': case 'CQ-WW-CW': case 'CQ-WW-RTTY':
@@ -621,12 +652,43 @@ function extractExchR(fields, contestId){
     case 'ARRL-DX':
       return (fields.STATE || fields.SRX_STRING || fields.SRX || '').trim();
     case 'IARU-VHF':
-      return (fields.GRIDSQUARE || fields.SRX_STRING || fields.SRX || '').trim().toUpperCase();
+      return joinExch(serialOf(fields.SRX, fields.SRX_STRING),
+                      locatorOf(fields.GRIDSQUARE, fields.SRX_STRING, fields.SRX));
     case 'CQ-WPX-SSB': case 'CQ-WPX-CW':
       return (fields.SRX_STRING || fields.SRX || '').trim();
     default:
       return (fields.SRX_STRING || fields.SRX || '').trim();
   }
+}
+
+function extractExchS(fields, contestId){
+  return ['CQ-WPX-SSB','CQ-WPX-CW'].includes(contestId) ? String(fields.STX||'').trim() : '';
+}
+
+// Sent exchange as shown and exported: per-QSO value, else built from the header default.
+function sentExch(q, contest, dflt){
+  if(q.exchS) return q.exchS;
+  if(contest.id !== 'IARU-VHF') return dflt||'';
+  const f = q.fields||{};
+  const nr = serialOf(f.STX, f.STX_STRING);
+  if(!nr) return (dflt||'').toUpperCase() || locatorOf(f.MY_GRIDSQUARE, f.STX_STRING);
+  return joinExch(nr, locatorOf(dflt, f.MY_GRIDSQUARE, f.STX_STRING));
+}
+
+// IARU VHF needs both the serial number and the locator.
+function exchOk(v, contestId){
+  return contestId==='IARU-VHF' ? /^\d+ [A-R]{2}\d{2}([A-X]{2})?$/i.test(v||'') : !!v;
+}
+
+// Manual corrections are kept per kind of exchange (zone, state, locator, serial), so they
+// survive adding files and switching contests without leaking a zone into a locator column.
+function exchKind(contestId){
+  return (CONTESTS.find(c => c.id===contestId) || CONTESTS[CONTESTS.length-1]).exchRcvdField;
+}
+function applyExchange(q, contestId){
+  const e = (q.edits||{})[exchKind(contestId)] || {};
+  q.exchR = e.exchR ?? extractExchR(q.fields, contestId);
+  q.exchS = e.exchS ?? extractExchS(q.fields, contestId);
 }
 
 // ════════════════════════════════════════
@@ -661,15 +723,15 @@ function handleFiles(files){
 }
 
 function finishLoad(){
+  if(_editActive) commitEdit();   // the table is about to be redrawn
   const contestId = document.getElementById('hfContest').value;
   _all.forEach((q, i) => {
+    if(q._key !== undefined) return;   // loaded earlier: keep its key, selection and edits
     q._idx    = i;
     q._key    = `${q.call}|${q.band}|${q.mode}|${q.date}|${q.time}`;
     q.cabMode = modeToCAB(q.mode);
     q.freqKHz = freqToKHz(q);
-    q.exchR   = extractExchR(q.fields, contestId);
-    q.exchS   = (['CQ-WPX-SSB','CQ-WPX-CW'].includes(contestId) && q.fields.STX)
-                ? String(q.fields.STX).trim() : '';
+    applyExchange(q, contestId);
   });
   // Auto-populate CALLSIGN from first STATION_CALLSIGN if header is empty
   if(!document.getElementById('hfCall').value && _all.length){
@@ -686,7 +748,8 @@ function finishLoad(){
 }
 
 function updateStats(){
-  const missing = _all.filter(q => !q.exchR).length;
+  const contestId = document.getElementById('hfContest').value;
+  const missing = _all.filter(q => !exchOk(q.exchR, contestId)).length;
   document.getElementById('sSrc').textContent  = _sources.length;
   document.getElementById('sQso').textContent  = _all.length;
   document.getElementById('sMiss').textContent = missing;
@@ -727,19 +790,15 @@ function onContestChange(){
   const contestId = document.getElementById('hfContest').value;
   document.getElementById('customNameField').style.display = contestId==='GENERIC' ? '' : 'none';
   updateContestLabels();
-  _all.forEach(q => {
-    q.exchR = extractExchR(q.fields, contestId);
-    q.exchS = (['CQ-WPX-SSB','CQ-WPX-CW'].includes(contestId) && q.fields.STX)
-              ? String(q.fields.STX).trim() : '';
-  });
+  _all.forEach(q => applyExchange(q, contestId));
   updateStats();
-  if(document.getElementById('app').style.display !== 'none') renderTable();
+  if(document.getElementById('app').style.display !== 'none') applyFilters();
 }
 
 function updateContestLabels(){
   const contestId = document.getElementById('hfContest').value;
   const c = CONTESTS.find(x => x.id===contestId) || CONTESTS[CONTESTS.length-1];
-  document.getElementById('hfExchSentLbl').textContent = c.exchSentLbl[_lang] || c.exchSentLbl.en;
+  document.getElementById('hfExchSentLbl').textContent = (c.exchHdrLbl||c.exchSentLbl)[_lang];
 }
 
 function onExchSentChange(){
@@ -757,12 +816,13 @@ function applyFilters(){
   const mode   = document.getElementById('filterMode').value;
   const src    = document.getElementById('filterSrc').value;
   const onlyM  = document.getElementById('onlyMissing').checked;
+  const contestId = document.getElementById('hfContest').value;
   _filtered = _all.filter(r => {
     if(q    && !r.call.includes(q)) return false;
     if(band && r.band !== band)     return false;
     if(mode && r.mode !== mode)     return false;
     if(src  && r.src  !== src)      return false;
-    if(onlyM && r.exchR)            return false;
+    if(onlyM && exchOk(r.exchR, contestId)) return false;
     return true;
   });
   sortFiltered();
@@ -770,12 +830,17 @@ function applyFilters(){
   updateExportCount();
 }
 
+// Sortable UTC timestamp, with seconds when the log has them.
+function timeKey(q){
+  return (q.date||'') + String((q.fields&&q.fields.TIME_ON)||q.time||'').padEnd(6,'0');
+}
+
 function sortFiltered(){
   const k = COL_KEYS[_sortCol];
   _filtered.sort((a,b) => {
     let va = a[k]??'', vb = b[k]??'';
     if(k==='freqKHz')  { va=+va; vb=+vb; }
-    if(k==='dateDisp') { va=a.date; vb=b.date; }
+    if(k==='dateDisp') { va=timeKey(a); vb=timeKey(b); }
     if(k==='timeDisp') { va=a.time; vb=b.time; }
     const r = va<vb ? -1 : va>vb ? 1 : 0;
     return _sortAsc ? r : -r;
@@ -823,7 +888,7 @@ function renderTable(){
   _filtered.forEach((q, idx) => {
     const srcColor = (_sources.find(s => s.name===q.src)||{}).color || 'var(--dim)';
     const ek = htmlEsc(q._key);
-    const exchSDisp = q.exchS || exchSentDefault;
+    const exchSDisp = sentExch(q, contest, exchSentDefault);
     rows.push(`<tr data-key="${ek}">
       <td><input type="checkbox" class="chk row-chk" data-key="${ek}"
         ${_desel.has(q._key)?'':'checked'} onchange="toggleRow(this)"></td>
@@ -878,14 +943,14 @@ function startEdit(td, idx, field){
   if(field==='call')  { ctrl.value=qso.call; ctrl.addEventListener('input',()=>{ctrl.value=ctrl.value.toUpperCase();}); }
   if(field==='rstS')  { ctrl.value=qso.rstS||dfltRST(qso.cabMode); ctrl.maxLength=3; }
   if(field==='rstR')  { ctrl.value=qso.rstR||dfltRST(qso.cabMode); ctrl.maxLength=3; }
-  if(field==='exchS') { ctrl.value=qso.exchS||exchSentDefault; ctrl.maxLength=20; }
+  if(field==='exchS') { ctrl.value=sentExch(qso, contestNow(), exchSentDefault); ctrl.maxLength=20; }
   if(field==='exchR') { ctrl.value=qso.exchR; ctrl.maxLength=20; }
 
   td.innerHTML = '';
   td.appendChild(ctrl);
   ctrl.focus(); ctrl.select();
 
-  _editActive = {idx, field, td};
+  _editActive = {idx, field, td, was:ctrl.value};
   ctrl.addEventListener('blur',    () => commitEdit());
   ctrl.addEventListener('keydown', e => { if(e.key==='Enter') ctrl.blur(); if(e.key==='Escape') cancelEdit(); });
   td.onclick = null;
@@ -893,11 +958,11 @@ function startEdit(td, idx, field){
 
 function commitEdit(){
   if(!_editActive) return;
-  const {idx, field, td} = _editActive;
+  const {idx, field, td, was} = _editActive;
   _editActive = null;
   const ctrl = td.querySelector('input');
   const qso  = _all.find(q => q._idx===idx);
-  if(ctrl && qso){
+  if(ctrl && qso && ctrl.value !== was){   // unchanged → do not freeze a default as an edit
     const v = ctrl.value.trim();
     if(field==='call'){
       const uc = v.toUpperCase();
@@ -907,10 +972,13 @@ function commitEdit(){
       qso.rstS = v;
     } else if(field==='rstR'){
       qso.rstR = v;
-    } else if(field==='exchS'){
-      qso.exchS = v;
-    } else if(field==='exchR'){
-      qso.exchR = v;
+    } else {
+      const contest = contestNow();
+      const val = contest.id==='IARU-VHF' ? v.toUpperCase() : v;
+      const kind = exchKind(contest.id);
+      qso.edits = qso.edits || {};
+      qso.edits[kind] = {...qso.edits[kind], [field]:val};
+      qso[field] = val;
       updateStats();
     }
   }
@@ -933,7 +1001,7 @@ function restoreCell(td, field, qso){
   if(field==='call')  { td.textContent = qso.call; }
   if(field==='rstS')  { td.textContent = qso.rstS||dfltRST(qso.cabMode); }
   if(field==='rstR')  { td.textContent = qso.rstR||dfltRST(qso.cabMode); }
-  if(field==='exchS') { td.innerHTML   = miss(qso.exchS||exchSentDefault); }
+  if(field==='exchS') { td.innerHTML   = miss(sentExch(qso, contestNow(), exchSentDefault)); }
   if(field==='exchR') { td.innerHTML   = miss(qso.exchR); }
 }
 
@@ -959,14 +1027,13 @@ function formatCabDate(dateRaw){
 }
 
 function buildQSOLine(q, contest, myCall, exchSentDefault){
-  const freqW = (q.freqKHz||0) >= 100000 ? 7 : (q.freqKHz||0) >= 10000 ? 6 : 5;
-  const freq  = String(q.freqKHz||0).padStart(freqW);
+  const freq  = cabFreq(q).padStart(5);
   const cm    = q.cabMode||'PH';
   const date  = formatCabDate(q.date);
   const time  = (q.time||'0000').slice(0,4);
   const myc   = (myCall||'').padEnd(13);
   const rstS  = String(q.rstS||dfltRST(cm)).padEnd(3);
-  const exchS = String(q.exchS||exchSentDefault||'').padEnd(contest.exchW);
+  const exchS = sentExch(q, contest, exchSentDefault).padEnd(contest.exchW);
   const call  = q.call.padEnd(13);
   const rstR  = String(q.rstR||dfltRST(cm)).padEnd(3);
   const exchR = String(q.exchR||'').padEnd(contest.exchW);
@@ -974,7 +1041,9 @@ function buildQSOLine(q, contest, myCall, exchSentDefault){
 }
 
 function exportCAB(){
-  const pool = getExportPool();
+  if(_editActive) commitEdit();
+  // Cabrillo: all QSO lines must be in chronological order (stable for equal times)
+  const pool = getExportPool().sort((a,b) => { const x=timeKey(a), y=timeKey(b); return x<y?-1:x>y?1:0; });
   if(!pool.length){ showToast(t('toastNoQso'), true); return; }
 
   const myCall = document.getElementById('hfCall').value.trim().toUpperCase();
@@ -983,7 +1052,8 @@ function exportCAB(){
   const contestId      = document.getElementById('hfContest').value;
   const contest        = CONTESTS.find(c => c.id===contestId) || CONTESTS[CONTESTS.length-1];
   const exchSentDefault = document.getElementById('hfExchSent').value.trim();
-  const missingExch    = pool.filter(q => !q.exchR).length;
+  const missingExch    = pool.filter(q => !exchOk(q.exchR, contestId) ||
+    (contestId==='IARU-VHF' && !exchOk(sentExch(q, contest, exchSentDefault), contestId))).length;
 
   const contestName = contestId==='GENERIC'
     ? (document.getElementById('hfCustomContest').value.trim().toUpperCase() || 'CONTEST')
