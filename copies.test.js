@@ -88,10 +88,18 @@ describe('copies written differently give the same result', () => {
     for (const v of values) same([EDI2ADIF, CROSS, LOGGER, BASE], p => { const r = p('normBand')(v); return typeof r === 'string' ? r : r.band; }, v);
   });
 
-  it('normBand — less common names', { todo: 'the BAND_MAP tables differ here' }, () => {
-    for (const v of ['24.048 GHz', '122250 MHz', '241 GHz', '433 MHz', '2.4 GHz', '5.6 GHz', '2.5mm', '1mm'])
-      same([EDI2ADIF, CROSS, LOGGER, BASE], p => { const r = p('normBand')(v); return typeof r === 'string' ? r : r.band; }, v);
+  it('normBand — less common names', () => {
+    const bands = { '6m': ['50,2 MHz', '6 m'], '2m': ['144.300 MHz', '144300'], '70cm': ['433 MHz', '432'], '23cm': ['1.2 GHz', '1296.2'], '13cm': ['2.4 GHz', '2400 MHz'],
+      '9cm': ['3.5 GHz'], '6cm': ['5.6 GHz', '5650 MHz'], '3cm': ['10.368 GHz', '10 GHz SSB'], '1.25cm': ['24.048 GHz', '24,0 GHz', '1.25cm', '1.2cm'],
+      '6mm': ['47088 MHz'], '4mm': ['76.032 GHz', '4mm'], '2.5mm': ['122250 MHz', '122.25 GHz', '2.5mm'], '2mm': ['134928 MHz', '2mm'],
+      '1mm': ['241 GHz', '245 GHz', '248 GHz', '1mm'], submm: ['300 GHz'], '999 MHz': ['999 MHz'], '147000': ['147000'], '11.2 GHz': ['11.2 GHz'] };
+    for (const [band, names] of Object.entries(bands)) for (const v of names) for (const f of [EDI2ADIF, CROSS, LOGGER, BASE]) {
+      const r = pages[f]('normBand')(v); assert.equal(typeof r === 'string' ? r : r.band, band, `${f}: ${v}`);
+    }
   });
+
+  it('BAND_MAP — same rules in all four files', () =>
+    same([CROSS, EDI2ADIF, LOGGER, BASE], p => [...p('BAND_MAP')].map(([re, band]) => [String(re), band]), 'BAND_MAP'));
 
   it('applyBaseline — same weights in the crosscheck and in the logger', () => {
     const json = { c: { S59DGO: { 0: [['JN76AR', 4], ['JN65WP', 2, 1]], 2: [['jn76ar', 1]] }, DL1ABC: { 1: [['JN58SD', 7]] } } };
@@ -135,7 +143,7 @@ describe('the same file is read the same way', () => {
   it('ADIF — merge, stats, Cabrillo and QRZ filter', () => {
     const adi = 'Header <x>\r\n<ADIF_VER:5>3.1.4<EOH>\r\n'
       + '<call:6>s59dgo<BAND:4>70CM<MODE:3>SSB<QSO_DATE:8>20260905<TIME_ON:6>140059<RST_SENT:2>59<RST_RCVD:2>57<GRIDSQUARE:6>JN76ar<eor>\r\n'
-      + '<CALL:6:S>DL1ABC<BAND:2>2m<MODE:2>CW<QSO_DATE:8>20260905<TIME_ON:4>1401<COMMENT:12>a <b> cd\r\nef<NAME:6>Žiga<EOR>\r\n'
+      + '<CALL:6:S>DL1ABC<BAND:2>2m<MODE:2>CW<QSO_DATE:8>20260905<TIME_ON:4>1401<COMMENT:12>a <b> cd\r\nef<NAME:5>Žiga<EOR>\r\n'
       + '<BAND:2>2m<EOR>\r\n'
       + '<CALL:8>9A/S51AA<BAND:3>20m<MODE:3>FT8<QSO_DATE:8>20260906<TIME_ON:4>0001<EOR>';
     const read = p => [...p('parseADIF')(adi, 'a.adi')];
@@ -146,9 +154,29 @@ describe('the same file is read the same way', () => {
     assert.deepEqual([...pages[QRZ]('parseAdif')(adi).records].map(r => r.call), read(pages[MERGE]).map(q => q.call));
   });
 
-  it('ADIF — <EOR> inside a comment does not end the record', { todo: 'adif-merge and adif2cab cut the record there, the other two do not' }, () => {
-    const adi = '<EOH><CALL:6>DL1ABC<COMMENT:9>a <EOR> b<BAND:2>2m<EOR>';
-    same([STATS, MERGE, CAB], p => [...p('parseADIF')(adi, 'a.adi')].map(q => [q.call, q.band]), 'record');
+  // [description, text of the first record's last field, expected value]; a second record must always follow intact
+  const EOR_CASES = [
+    ['<EOR> in a comment is text', '<COMMENT:9>a <EOR> b', 'a <EOR> b'],
+    ['<eor> at the end of a comment', '<COMMENT:7>a <eor>', 'a <eor>'],
+    ['<EOR> in a comment with UTF-8', '<COMMENT:10>š <EOR> b', 'š <EOR> b'],
+    ['length 1 too long', '<COMMENT:4>abc', 'abc'],
+    ['length 4 too long', '<COMMENT:7>abc', 'abc'],
+    ['length 1 too long, UTF-8', '<COMMENT:5>abš', 'abš'],
+    ['length reaches into the next record', '<COMMENT:20>abc', 'abc'],
+    ['length beyond the end of the file', '<COMMENT:9999>abc', 'abc'],
+  ];
+  for (const [what, field, value] of EOR_CASES) {
+    it(`ADIF — ${what}`, () => {
+      const adi = `<EOH><CALL:6>DL1ABC${field}<EOR>\r\n<CALL:5>S51AA<BAND:2>2m<EOR>`;
+      for (const f of [STATS, MERGE, CAB]) assert.equal([...pages[f]('parseADIF')(adi, 'a')].map(q => q.call).join(), 'DL1ABC,S51AA', f);
+      assert.equal([...pages[QRZ]('parseAdif')(adi).records].map(q => q.call).join(), 'DL1ABC,S51AA', QRZ);
+      for (const f of [MERGE, CAB]) assert.equal(pages[f]('parseADIF')(adi, 'a')[0].fields.COMMENT, value, f);
+    });
+  }
+
+  it('ADIF — fields after <EOR> in a comment are kept', () => {
+    const adi = '<EOH><CALL:6>DL1ABC<COMMENT:9>a <EOR> b<BAND:2>2m<NAME:3>Jan<EOR>';
+    for (const f of [MERGE, CAB]) { const q = pages[f]('parseADIF')(adi, 'a')[0]; assert.equal([q.band, q.fields.NAME].join(), '2m,Jan', f); }
   });
 
   it('EDI — converter and crosscheck', () => {

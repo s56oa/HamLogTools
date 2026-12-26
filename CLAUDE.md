@@ -244,7 +244,7 @@ Node.js CLI, no external deps. `usesQslBuro()`: 14 exclusion + 3 inclusion regex
 
 ## Duplicated functions
 
-Single-file tools carry copies of shared functions; change all of them together. `copies.test.js` (19 tests, 4 groups) compares the copies (code or results) and the list of files that hold them. Its two `todo` tests are known differences: less common names in `BAND_MAP`, and `<EOR>` inside an ADIF comment in adif-merge and adif2cab.
+Single-file tools carry copies of shared functions; change all of them together. `copies.test.js` (28 tests, 4 groups) compares the copies (code or results) and the list of files that hold them. `BAND_MAP` has the same rules in all four files (edi2adif adds the frequency). `adifValueEnd()` treats `<EOR>` inside a value as text only when a tag follows the value; otherwise the length is wrong and the value ends there.
 
 ---
 

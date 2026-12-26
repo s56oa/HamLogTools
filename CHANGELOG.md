@@ -2,6 +2,17 @@
 
 Prvi razdelek je besedilo naslednje oziroma zadnje izdaje. Starejše različice: [Releases](https://github.com/s56oa/HamLogTools/releases).
 
+## Naslednja izdaja
+
+### Orodja za ADIF
+
+- **`<EOR>` v opombi** v `adif-merge` in `adif2cab` ne odreže več zveze; prej so se izgubila vsa polja za opombo.
+- **Napačno zapisana dolžina polja** v `adif-stats` in `adif-qrz-filter` ne pogoltne več naslednje zveze.
+
+### Imena pasov v EDI
+
+- `vhf-logger`, `edi2adif`, `edi-crosscheck` in `build-baseline.js` prepoznajo ista imena. `122250 MHz` ni več 6 m, logger razume tudi `24.048 GHz`, povsod delujejo `2.4 GHz`, `5.6 GHz` in `241 GHz`.
+
 ## v1.19 — Zanesljivejši Cabrillo, statistika in filter QRZ
 
 Vsa orodja HTML so bila pred izdajo preizkušena v brskalniku, tudi na ozkem zaslonu; orodja za ADIF še z dnevnikom z 20.000 zvezami.
