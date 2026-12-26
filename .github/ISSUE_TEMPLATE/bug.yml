@@ -1,0 +1,52 @@
+name: Napaka / Bug report
+description: Nekaj ne deluje pravilno / Something does not work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Piši slovensko ali angleško. / Write in Slovenian or English.
+
+        **Prijava je javna.** Iz vzorca dnevnika odstrani ime, naslov, telefon in e-pošto.
+        **This report is public.** Remove names, addresses, phone numbers and e-mails from the log sample.
+  - type: dropdown
+    id: tool
+    attributes:
+      label: Orodje / Tool
+      options:
+        - VHF Logger (vhf-logger.html)
+        - EDI Validator (edi-validator.html)
+        - EDI Crosscheck (edi-crosscheck.html)
+        - EDI → ADIF (edi2adif.html)
+        - ADIF Merge (adif-merge.html)
+        - ADIF Stats (adif-stats.html)
+        - ADIF → Cabrillo (adif2cab.html)
+        - adif-qrz-filter.js
+        - Drugo / Other
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Različica / Version
+      description: Piše ob imenu orodja. / Shown next to the name of the tool.
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Brskalnik in naprava / Browser and device
+      placeholder: Safari, iPhone
+  - type: textarea
+    id: problem
+    attributes:
+      label: Kaj se zgodi in kaj si pričakoval? / What happens and what did you expect?
+      description: Opiši tudi korake, s katerimi se napaka ponovi. / Include the steps that repeat the problem.
+    validations:
+      required: true
+  - type: textarea
+    id: sample
+    attributes:
+      label: Vzorec dnevnika / Log sample
+      description: Nekaj vrstic EDI ali ADIF, pri katerih se napaka pokaže, brez osebnih podatkov. / A few EDI or ADIF lines that show the problem, without personal data.
+      render: text

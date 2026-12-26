@@ -54,11 +54,17 @@ describe('documentation', () => {
       .filter(l => !/^(https?:|#)/.test(l)).map(l => l.split('#')[0]);
     assert.deepEqual(files.filter(l => !path.extname(l)), []);
   });
+  it('the bug report form offers every tool', () => {
+    const offered = [...read('.github/ISSUE_TEMPLATE/bug.yml').matchAll(/^ +- .*?([\w-]+\.(?:html|js))\)?$/gm)].map(m => m[1]);
+    assert.deepEqual(offered.sort(), [...TOOLS.map(f => path.basename(f)), 'adif-qrz-filter.js'].sort());
+  });
   it('the Slovenian page is marked as Slovenian and has its own title', () => {
     const block = read('_config.yml').split(/^ *- scope:/m).find(b => /path: README\.sl\.md$/m.test(b));
     assert.ok(block, 'no defaults for README.sl.md in _config.yml');
     assert.match(block, /^ +lang: sl$/m);
     assert.match(block, /^ +title: \S/m);
+    // The theme on GitHub Pages ignores page.lang, our own layout must not
+    assert.match(read('_layouts/default.html'), /<html lang="\{\{ page\.lang \| default: /);
   });
   for (const f of ['README.md', 'README.sl.md']) it(`${f} links to every tool, and only to existing ones`, () => {
     const linked = [...read(f).matchAll(/https:\/\/s56oa\.github\.io\/HamLogTools\/([\w./-]+)/g)].map(m => m[1]);

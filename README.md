@@ -173,7 +173,7 @@ No build step and no dependencies. Run all tests with `node --test`.
 - [Improvements.md](Improvements.md) — plans (in Slovenian)
 - [EDI specification](documentation/VHF_Handbook_V10_03_final_EDI.pdf) — from the IARU VHF Handbook
 
-Found a mistake? [Open an issue](https://github.com/s56oa/HamLogTools/issues), if possible with a short sample of the log.
+Found a mistake? [Open an issue](https://github.com/s56oa/HamLogTools/issues/new/choose), if possible with a short sample of the log.
 
 ## Licence
 
