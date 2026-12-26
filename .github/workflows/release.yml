@@ -1,0 +1,46 @@
+name: Release
+
+# git tag v1.18 && git push origin v1.18
+on:
+  push:
+    tags: ['v[0-9]*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TAG: ${{ github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+
+      - name: Tag must be on main
+        run: git merge-base --is-ancestor HEAD origin/main
+
+      # release.test.js makes sure that all tools and CHANGELOG.md carry the same version
+      - name: Tests
+        run: node --test
+
+      - name: Release notes from CHANGELOG.md
+        run: |
+          heading=$(grep -m1 '^## v' CHANGELOG.md)
+          title=${heading#'## '}
+          if [ "${title%% *}" != "$TAG" ]; then
+            echo "::error file=CHANGELOG.md::Tag is $TAG, CHANGELOG.md starts with ${title%% *}."
+            exit 1
+          fi
+          echo "TITLE=$title" >> "$GITHUB_ENV"
+          awk '/^## v/{n++; next} n==1' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+
+      - name: Publish release
+        run: gh release create "$TAG" --verify-tag --title "$TITLE" --notes-file "$RUNNER_TEMP/notes.md"

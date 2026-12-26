@@ -1,0 +1,44 @@
+# Spremembe
+
+Prvi razdelek je besedilo naslednje oziroma zadnje izdaje. Starejše različice: [Releases](https://github.com/s56oa/HamLogTools/releases).
+
+## v1.18 — Pravilno točkovanje in varnejši logger
+
+Priporočena nadgradnja za vse, ki uporabljajo `vhf-logger` ali `edi2adif`.
+
+### Pomembno ob nadgradnji
+
+- **Shranjeni dnevniki v loggerju se ob odprtju preračunajo** (točke in duplikati), zato se skupni seštevek malo spremeni. Pred prvim odprtjem naredi »⬇ Backup«. Že oddanih EDI datotek to ne spremeni.
+- **`edi2adif` podvojene zveze (oznaka `D`) zdaj izpusti iz izvoza.** Prej so zaradi napake šle v ADIF.
+- Moč pod 1 W, ki je bila že shranjena kot 100 W, popravi ročno v »⚙ Uredi«.
+
+### vhf-logger
+
+- **Točkovanje IARU R1:** celi kilometri + 1, 111,2 km na stopinjo (VHF Handbook V10.03).
+- **Duplikati:** postaje s predpono, ki vsebuje števko (`9A/S51DI`, `9A/S57KM`), niso več ena postaja z 0 točkami.
+- **Več odprtih zavihkov** se združi; prej je en zavihek prepisal zveze drugega.
+- **Poškodovana shramba** se ohrani in ponudi za prenos, namesto da bi se izbrisala.
+- **Lokator:** sprememba lastnega preračuna vse razdalje in azimute; izbrisan lokator zveze ne obdrži starih točk.
+- **Čas:** `9:05` velja, neveljaven čas se zavrne, po polnoči se večerni čas pripiše prejšnjemu dnevu.
+- **Uvoz lastnega 70 cm EDI** (`435 MHz`) deluje.
+- **Moč pod 1 W** se ohrani.
+- **Način in RST** se po urejanju zveze vrneta na prejšnji vrednosti.
+- **Pasovi:** istega ni mogoče dodati dvakrat, pasu z zvezami ne zamenjati ali odstraniti.
+- **Obnova varnostne kopije** preveri vsebino datoteke, vstavljen HTML se ne izvede.
+- **Service worker** ne posega več v predpomnilnike drugih strani na isti domeni.
+
+### Druga orodja
+
+- **edi2adif:** zastavica duplikata se bere iz pravega stolpca (14); `430`–`439 MHz` je 70 cm.
+- **edi-crosscheck:** pravilna obravnava predpon s števko in `435 MHz`.
+- **edi-validator:** razdaljo preverja po pravilih IARU R1, s toleranco 1 km.
+- **adif-merge, adif2cab, adif-stats:** polja z `č`, `š`, `ž` ali več vrsticami ne pokvarijo več naslednjega polja.
+- **Baseline** na novo zgrajen (3239 postaj), brez lažnih vnosov `9A`, `IA5`, `IM0` in `IS0`.
+
+### Razvoj
+
+- Testi se zaženejo ob vsakem PR-ju; stran se objavi le, če uspejo; izdaja nastane iz oznake `v*`.
+
+---
+
+**English summary:** correct IARU R1 scoring (whole km + 1) and dupe detection for prefixes such as `9A/…`; two open logger tabs no longer overwrite each other; damaged storage is kept for download; safer time, band, power and locator entry in the logger; `edi2adif` reads the dupe flag from the right column and now leaves dupes out of the export; ADIF fields with accented letters or line breaks are read correctly. Stored logs are recalculated when opened, so make a backup first.

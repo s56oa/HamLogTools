@@ -18,6 +18,7 @@ All tests run in Node.js using the built-in `node:test` runner — no external d
 | `adif-stats.test.js` | `adif-stats.html` | 183 | 28 |
 | `adif2cab.test.js` | `adif2cab.html` | 206 | 32 |
 | `edi-validator.test.js` | `edi-validator.html` | 129 | 24 |
+| `release.test.js` | all / vsa | 13 | 2 |
 
 The sections below document each test file in detail.
 
@@ -34,6 +35,9 @@ node --test --test-reporter=spec vhf-logger/vhf-logger.test.js
 node --test --test-reporter=spec adif-stats.test.js
 node --test --test-reporter=spec adif2cab.test.js
 node --test --test-reporter=spec edi-validator.test.js
+node --test --test-reporter=spec release.test.js
+
+node --test   # all / vsi
 ```
 
 Requires **Node.js v18 or later** (`node:test` was stabilised in v18;
@@ -205,6 +209,7 @@ Vsi testi tečejo v Node.js z vgrajenim izvajalcem `node:test` — brez zunanjih
 | `adif-stats.test.js` | `adif-stats.html` | 183 | 28 |
 | `adif2cab.test.js` | `adif2cab.html` | 206 | 32 |
 | `edi-validator.test.js` | `edi-validator.html` | 129 | 24 |
+| `release.test.js` | all / vsa | 13 | 2 |
 
 Spodnji razdelki dokumentirajo vsako testno datoteko podrobno.
 
@@ -221,6 +226,9 @@ node --test --test-reporter=spec vhf-logger/vhf-logger.test.js
 node --test --test-reporter=spec adif-stats.test.js
 node --test --test-reporter=spec adif2cab.test.js
 node --test --test-reporter=spec edi-validator.test.js
+node --test --test-reporter=spec release.test.js
+
+node --test   # all / vsi
 ```
 
 Zahteva **Node.js v18 ali novejši** (`node:test` je bil stabiliziran v v18;
