@@ -44,7 +44,7 @@ function parseArgs(argv) {
 
 function printHelp() {
   console.log(`
-ADIF QRZ BURO Filter  —  v1.19 (HamLogTools)
+ADIF QRZ BURO Filter  —  v1.19.1 (HamLogTools)
 
 Usage:
   node adif-qrz-filter.js <input.adi> [options]
@@ -75,12 +75,15 @@ Examples:
 // Pick the interpretation after which the next tag (or the end) really follows.
 function adifValueEnd(s, p, n){
   const plain = p + n;
-  // <EOR> may be part of the text, but only if a tag follows the value.
-  // Otherwise the length is wrong: stop there and do not swallow the next records.
+  // <EOR> may be part of the text. It is not when the length is wrong and the value
+  // would run into the next record: then stop there, so that no record is lost.
   const checked = end => {
-    const eor = s.slice(p, end + 4).search(/<EOR>/i), next = /\s*</y;
-    next.lastIndex = end;
-    return eor < 0 || next.test(s) ? end : p + eor;
+    const eor = s.slice(p, end + 4).search(/<EOR>/i);
+    if(eor < 0) return end;
+    const rest = s.slice(p + eor + 5, end), after = s.slice(end);
+    const isText = /^\s*</.test(after) && !/<\w+:\d/.test(rest)
+      && (rest.trim() || !/<CALL:/i.test(after.slice(0, after.search(/<EOR>/i) + 1)));
+    return isText ? end : p + eor;
   };
   if(/^[\x20-\x7e]*$/.test(s.slice(p, plain))) return checked(Math.min(plain, s.length));
   const walk = (bytes, crlf1) => {

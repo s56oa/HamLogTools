@@ -20,7 +20,7 @@ All tests run in Node.js using the built-in `node:test` runner — no external d
 | `edi-validator.test.js` | `edi-validator.html` | 129 | 24 |
 | `release.test.js` | all / vsa | 13 | 2 |
 | `ui.test.js` | all / vsa | 25 | 7 |
-| `copies.test.js` | all / vsa | 28 | 4 |
+| `copies.test.js` | all / vsa | 29 | 4 |
 
 The sections below document each test file in detail.
 
@@ -215,7 +215,7 @@ Vsi testi tečejo v Node.js z vgrajenim izvajalcem `node:test` — brez zunanjih
 | `edi-validator.test.js` | `edi-validator.html` | 129 | 24 |
 | `release.test.js` | all / vsa | 13 | 2 |
 | `ui.test.js` | all / vsa | 25 | 7 |
-| `copies.test.js` | all / vsa | 28 | 4 |
+| `copies.test.js` | all / vsa | 29 | 4 |
 
 Spodnji razdelki dokumentirajo vsako testno datoteko podrobno.
 
@@ -896,7 +896,7 @@ Runs the page scripts against a small fake DOM in which events bubble to the doc
 
 ---
 
-## `copies.test.js` — 28 tests · 4 groups
+## `copies.test.js` — 29 tests · 4 groups
 
 Every tool is a single file, so some functions exist in several of them. A change in only one copy fails here.
 
@@ -2099,7 +2099,7 @@ Skripte strani tečejo z majhno imitacijo DOM, v kateri se dogodki širijo do do
 
 ---
 
-## `copies.test.js` — 28 testov · 4 skupine
+## `copies.test.js` — 29 testov · 4 skupine
 
 Vsako orodje je ena datoteka, zato so nekatere funkcije v več datotekah. Sprememba samo ene kopije tu pade.
 

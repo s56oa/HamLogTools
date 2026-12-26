@@ -2,7 +2,9 @@
 
 Prvi razdelek je besedilo naslednje oziroma zadnje izdaje. Starejše različice: [Releases](https://github.com/s56oa/HamLogTools/releases).
 
-## Naslednja izdaja
+## v1.19.1 — Popravki branja ADIF in imen pasov
+
+Manjša izdaja brez novih funkcij. Priporočena vsem, ki združujejo ali pretvarjajo dnevnike ADIF.
 
 ### Orodja za ADIF
 

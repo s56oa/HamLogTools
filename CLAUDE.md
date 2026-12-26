@@ -34,7 +34,7 @@ All tests: `node --test` from the repo root.
 ## CI and releases
 
 - `.github/workflows/ci.yml` — tests on every PR and push to `main`; on `main` it then builds with Jekyll (README.md is the home page) and deploys to GitHub Pages. Needs Settings → Pages → Source: GitHub Actions.
-- A PR that changes `vhf-logger/` files must also change `CACHE` in `sw.js` (`vhf-logger-vX.Y`, between releases `vhf-logger-vX.Y.N`); CI fails otherwise.
+- A PR that changes `vhf-logger/` files must also change `CACHE` in `sw.js` (`vhf-logger-vX.Y`, between releases `vhf-logger-vX.Y.N`); CI fails otherwise. A patch release `vX.Y.Z` whose name was already used as a between-releases `CACHE` gets one more number (v1.19.1 → `vhf-logger-v1.19.1.1`).
 - `.github/workflows/release.yml` — pushing tag `vX.Y` publishes a GitHub release with the first section of `CHANGELOG.md`.
 - New version: `## vX.Y — title` on top of `CHANGELOG.md`, the same version in all tools, `sw.js`, `adif2cab` `CREATED-BY` and `adif-qrz-filter.js` help. `release.test.js` (13 tests) checks that they agree.
 
@@ -244,7 +244,7 @@ Node.js CLI, no external deps. `usesQslBuro()`: 14 exclusion + 3 inclusion regex
 
 ## Duplicated functions
 
-Single-file tools carry copies of shared functions; change all of them together. `copies.test.js` (28 tests, 4 groups) compares the copies (code or results) and the list of files that hold them. `BAND_MAP` has the same rules in all four files (edi2adif adds the frequency). `adifValueEnd()` treats `<EOR>` inside a value as text only when a tag follows the value; otherwise the length is wrong and the value ends there.
+Single-file tools carry copies of shared functions; change all of them together. `copies.test.js` (29 tests, 4 groups) compares the copies (code or results) and the list of files that hold them. `BAND_MAP` has the same rules in all four files (edi2adif adds the frequency). `adifValueEnd()` treats `<EOR>` inside a value as text only when a tag of the same record follows; otherwise the length is wrong and the value ends there. A lost field is acceptable, a lost QSO is not.
 
 ---
 
