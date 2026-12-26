@@ -565,7 +565,14 @@ function cabModeBadge(cm){
 // Pick the interpretation after which the next tag (or the end) really follows.
 function adifValueEnd(s, p, n){
   const plain = p + n;
-  if(/^[\x20-\x7e]*$/.test(s.slice(p, plain))) return Math.min(plain, s.length);
+  // <EOR> may be part of the text, but only if a tag follows the value.
+  // Otherwise the length is wrong: stop there and do not swallow the next records.
+  const checked = end => {
+    const eor = s.slice(p, end + 4).search(/<EOR>/i), next = /\s*</y;
+    next.lastIndex = end;
+    return eor < 0 || next.test(s) ? end : p + eor;
+  };
+  if(/^[\x20-\x7e]*$/.test(s.slice(p, plain))) return checked(Math.min(plain, s.length));
   const walk = (bytes, crlf1) => {
     let i = p, c = 0;
     while(c < n && i < s.length){
@@ -581,37 +588,31 @@ function adifValueEnd(s, p, n){
     if(!exact) continue;
     let k = i;
     while(k < s.length && /\s/.test(s[k])) k++;
-    if(k === s.length || s[k] === '<') return i;
+    if(k === s.length || s[k] === '<') return checked(i);
   }
-  return walk(true, false).i; // never reads further than the other interpretations
+  return checked(walk(true, false).i); // never reads further than the other interpretations
 }
 
 function parseADIF(text, filename){
   const eohMatch = text.match(/<EOH>/i);
   const body = eohMatch ? text.slice(eohMatch.index + eohMatch[0].length) : text;
   const qsos = [];
-  let pos = 0;
-  while(pos < body.length){
-    const eorMatch = body.slice(pos).match(/<EOR>/i);
-    if(!eorMatch) break;
-    const chunkEnd = pos + eorMatch.index;
-    const chunk = body.slice(pos, chunkEnd);
-    pos = chunkEnd + eorMatch[0].length;
-    if(!chunk.trim()) continue;
-    const fields = {};
-    let fp = 0;
-    while(fp < chunk.length){
-      const open = chunk.indexOf('<', fp);
-      if(open === -1) break;
-      const close = chunk.indexOf('>', open+1);
-      if(close === -1) break;
-      const spec = chunk.slice(open+1, close);
-      const parts = spec.split(':');
-      const tag = parts[0].toUpperCase();
-      const len = parts.length >= 2 ? parseInt(parts[1]) : NaN;
-      fp = close + 1;
-      if(!isNaN(len) && len >= 0){ const end = adifValueEnd(chunk, fp, len); fields[tag] = chunk.slice(fp, end); fp = end; }
+  // <TAG:len[:type]>value … <EOR>; read in order, so that <EOR> inside a value is just text
+  const tags = /<([^<>]+)>/g;
+  let record = {}, m;
+  while((m = tags.exec(body))){
+    const [name, size] = m[1].split(':');
+    const tag = name.toUpperCase();
+    if(tag !== 'EOR'){
+      const start = tags.lastIndex, len = parseInt(size);
+      if(len >= 0){
+        tags.lastIndex = adifValueEnd(body, start, len);
+        record[tag] = body.slice(start, tags.lastIndex);
+      }
+      continue;
     }
+    const fields = record;
+    record = {};
     if(!fields.CALL) continue;
     const call = fields.CALL.trim().toUpperCase();
     const dateRaw = (fields.QSO_DATE||'').trim().replace(/[-/]/g,'');

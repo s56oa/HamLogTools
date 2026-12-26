@@ -75,7 +75,14 @@ Examples:
 // Pick the interpretation after which the next tag (or the end) really follows.
 function adifValueEnd(s, p, n){
   const plain = p + n;
-  if(/^[\x20-\x7e]*$/.test(s.slice(p, plain))) return Math.min(plain, s.length);
+  // <EOR> may be part of the text, but only if a tag follows the value.
+  // Otherwise the length is wrong: stop there and do not swallow the next records.
+  const checked = end => {
+    const eor = s.slice(p, end + 4).search(/<EOR>/i), next = /\s*</y;
+    next.lastIndex = end;
+    return eor < 0 || next.test(s) ? end : p + eor;
+  };
+  if(/^[\x20-\x7e]*$/.test(s.slice(p, plain))) return checked(Math.min(plain, s.length));
   const walk = (bytes, crlf1) => {
     let i = p, c = 0;
     while(c < n && i < s.length){
@@ -91,9 +98,9 @@ function adifValueEnd(s, p, n){
     if(!exact) continue;
     let k = i;
     while(k < s.length && /\s/.test(s[k])) k++;
-    if(k === s.length || s[k] === '<') return i;
+    if(k === s.length || s[k] === '<') return checked(i);
   }
-  return walk(true, false).i; // never reads further than the other interpretations
+  return checked(walk(true, false).i); // never reads further than the other interpretations
 }
 
 // Walks the ADIF tags in order, so that text inside a value is never taken for a tag.

@@ -1,7 +1,7 @@
 // VHF Logger — Service Worker v1.19
 // Cache version: bump this string when releasing a new version of the app
 // so that users automatically get fresh files on next online visit.
-const CACHE = 'vhf-logger-v1.19';
+const CACHE = 'vhf-logger-v1.19.1';
 
 // Files that must be cached on install (app shell)
 const PRECACHE = [
