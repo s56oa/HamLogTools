@@ -16,7 +16,7 @@ All tests run in Node.js using the built-in `node:test` runner — no external d
 | `adif-qrz-filter.test.js` | `adif-qrz-filter.js` | 48 | 4 |
 | `vhf-logger/vhf-logger.test.js` | `vhf-logger/vhf-logger.html` | 333 | 34 |
 | `adif-stats.test.js` | `adif-stats.html` | 183 | 28 |
-| `adif2cab.test.js` | `adif2cab.html` | 269 | 37 |
+| `adif2cab.test.js` | `adif2cab.html` | 285 | 39 |
 | `edi-validator.test.js` | `edi-validator.html` | 129 | 24 |
 | `release.test.js` | all / vsa | 13 | 2 |
 
@@ -207,7 +207,7 @@ Vsi testi tečejo v Node.js z vgrajenim izvajalcem `node:test` — brez zunanjih
 | `adif-qrz-filter.test.js` | `adif-qrz-filter.js` | 48 | 4 |
 | `vhf-logger/vhf-logger.test.js` | `vhf-logger/vhf-logger.html` | 333 | 34 |
 | `adif-stats.test.js` | `adif-stats.html` | 183 | 28 |
-| `adif2cab.test.js` | `adif2cab.html` | 269 | 37 |
+| `adif2cab.test.js` | `adif2cab.html` | 285 | 39 |
 | `edi-validator.test.js` | `edi-validator.html` | 129 | 24 |
 | `release.test.js` | all / vsa | 13 | 2 |
 
@@ -1105,7 +1105,7 @@ Tests the four pure grid-map color helper functions exposed by `adif-stats.html`
 
 ---
 
-## `adif2cab.test.js` — 269 tests · 37 groups
+## `adif2cab.test.js` — 285 tests · 39 groups
 
 Covers the pure logic of `adif2cab.html`: Cabrillo mode mapping, RST defaults, frequency conversion, ADIF parsing, exchange extraction per contest, QSO line formatting, XSS escaping, badge helpers, CONTESTS array structure, and i18n key completeness.
 
@@ -1198,13 +1198,12 @@ Cabrillo v3 spec defines `RY` for RTTY (not the `DG` catch-all).
 #### 12 · `extractExchR — CQ-WW-SSB` (6 tests)
 
 - `CQZONE` field returned when present; whitespace trimmed.
-- Falls back to `SRX_STRING`, then `SRX` when `CQZONE` absent.
-- `CQZONE` takes priority over `SRX_STRING` when both present.
+- Order: `SRX_STRING` → `SRX` → `CQZ` → `CQZONE`; the first value that is a zone 1–40 wins.
 - All fields absent → `''`.
 
 #### 13 · `extractExchR — CQ-WW-CW` (3 tests)
 
-- Same `CQZONE` priority chain as CQ-WW-SSB.
+- Same zone priority chain as CQ-WW-SSB.
 
 #### 14 · `extractExchR — IARU-HF` (6 tests)
 
@@ -1224,8 +1223,8 @@ Cabrillo v3 spec defines `RY` for RTTY (not the `DG` catch-all).
 
 #### 17 · `extractExchR — CQ-WW-RTTY` (5 tests)
 
-- Same `CQZONE` priority chain as CQ-WW-SSB/CW.
-- `CQZONE` takes priority over `SRX_STRING`; `SRX` tertiary fallback.
+- Same zone priority chain as CQ-WW-SSB/CW.
+- A received value that is not a zone (e.g. a serial) falls through to `CQZ`/`CQZONE`.
 
 #### 18 · `extractExchR — IARU-VHF` (7 tests)
 
@@ -2271,7 +2270,7 @@ Testira štiri čiste barvne pomočnike grid mape razkrije `adif-stats.html`.
 
 ---
 
-## `adif2cab.test.js` — 269 testov · 37 skupin
+## `adif2cab.test.js` — 285 testov · 39 skupin
 
 Pokriva čisto logiko `adif2cab.html`: preslikavo načinov Cabrillo, privzete RST, pretvorbo frekvence, razčlenjevanje ADIF, ekstrakcijo izmenjave per tekmovanje, formatiranje vrstic QSO, XSS ubežanje, pomočnike za značke, strukturo polja CONTESTS in celovitost i18n ključev.
 
@@ -2355,11 +2354,11 @@ Cabrillo v3 specifikacija določa `RY` za RTTY (ne splošnega `DG`).
 #### 12 · `extractExchR — CQ-WW-SSB` (6 testov)
 
 - `CQZONE` vrnjen ko je prisoten; beli prostor obrezan.
-- Rezervni vrstni red: `CQZONE` → `SRX_STRING` → `SRX` → `''`.
+- Vrstni red: `SRX_STRING` → `SRX` → `CQZ` → `CQZONE`; velja prva vrednost, ki je cona 1–40.
 
 #### 13 · `extractExchR — CQ-WW-CW` (3 testi)
 
-- Enak prednostni vrstni red `CQZONE` kot pri CQ-WW-SSB.
+- Enak prednostni vrstni red cone kot pri CQ-WW-SSB.
 
 #### 14 · `extractExchR — IARU-HF` (6 testov)
 
@@ -2376,8 +2375,8 @@ Cabrillo v3 specifikacija določa `RY` za RTTY (ne splošnega `DG`).
 
 #### 17 · `extractExchR — CQ-WW-RTTY` (5 testov)
 
-- Enak prednostni vrstni red `CQZONE` kot pri CQ-WW-SSB/CW.
-- Rezervni vrstni red: `CQZONE` → `SRX_STRING` → `SRX` → `''`.
+- Enak prednostni vrstni red cone kot pri CQ-WW-SSB/CW.
+- Vrstni red: `SRX_STRING` → `SRX` → `CQZ` → `CQZONE`; velja prva vrednost, ki je cona 1–40.
 
 #### 18 · `extractExchR — IARU-VHF` (7 testov)
 

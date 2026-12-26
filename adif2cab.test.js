@@ -365,7 +365,7 @@ describe('extractExchR — CQ-WW-SSB', () => {
   it('no CQZONE or SRX_STRING → falls back to SRX', () =>
     assert.equal(extractExchR({ SRX:'14' }, 'CQ-WW-SSB'), '14'));
 
-  it('CQZONE takes priority over SRX_STRING', () =>
+  it('SRX_STRING that is not a zone (99) → CQZONE', () =>
     assert.equal(extractExchR({ CQZONE:'14', SRX_STRING:'99' }, 'CQ-WW-SSB'), '14'));
 
   it('all empty → empty string', () =>
@@ -466,7 +466,7 @@ describe('extractExchR — CQ-WW-RTTY', () => {
   it('SRX fallback when CQZONE and SRX_STRING absent', () =>
     assert.equal(extractExchR({ SRX:'14' }, 'CQ-WW-RTTY'), '14'));
 
-  it('CQZONE takes priority over SRX_STRING', () =>
+  it('SRX_STRING that is not a zone (99) → CQZONE', () =>
     assert.equal(extractExchR({ CQZONE:'14', SRX_STRING:'99' }, 'CQ-WW-RTTY'), '14'));
 
   it('all empty → empty string', () =>
@@ -953,6 +953,7 @@ function openApp(contest = 'CQ-WW-SSB') {
       if(commit) run('commitEdit()');
     },
     q: call => run(`_all.find(q=>q.call==='${call}')`),
+    text(){ run('exportCAB()'); return out.text; },
     lines(){ run('exportCAB()'); return out.text.split('\n').filter(l => l.startsWith('QSO:')); } };
   return app;
 }
@@ -1023,5 +1024,35 @@ describe('IARU-VHF export from an ADIF log', () => {
   it('correction is stored in upper case', () => {
     const A = openApp('IARU-VHF'); A.load(rec('DL1ABC','1200',vhf({ SRX:'' }))); A.edit('DL1ABC','exchR','012 jn58ab');
     assert.equal(A.q('DL1ABC').exchR, '012 JN58AB');
+  });
+});
+
+describe('CQ WW zone — received exchange before data from a country file', () => {
+  for(const id of ['CQ-WW-SSB','CQ-WW-CW','CQ-WW-RTTY']){
+    it(`${id}: SRX_STRING wins over CQZ and CQZONE`, () => assert.equal(extractExchR({ SRX_STRING:'33', CQZ:'14', CQZONE:'14' }, id), '33'));
+    it(`${id}: SRX wins over CQZ`, () => assert.equal(extractExchR({ SRX:'5', CQZ:'4' }, id), '5'));
+  }
+  const Z = f => extractExchR(f, 'CQ-WW-RTTY');
+  it('only CQZ (standard ADIF field) → used', () => assert.equal(Z({ CQZ:'15' }), '15'));
+  it('RTTY zone + state is kept whole', () => assert.equal(Z({ SRX_STRING:'05 MA', CQZ:'4' }), '05 MA'));
+  it('leading RST is dropped', () => { assert.equal(Z({ SRX_STRING:'599 14' }), '14'); assert.equal(Z({ SRX_STRING:'59 14' }), '14'); });
+  it('zone 14 followed by a number is not taken for an RST', () => assert.equal(Z({ SRX_STRING:'14 25' }), '14 25'));
+  it('serial number in SRX is not a zone → CQZ', () => { assert.equal(Z({ SRX:'123', CQZ:'15' }), '15'); assert.equal(Z({ SRX:'41', CQZ:'15' }), '15'); });
+  it('limits 1 and 40', () => { assert.equal(Z({ SRX:'1', CQZ:'15' }), '1'); assert.equal(Z({ SRX:'40', CQZ:'15' }), '40'); assert.equal(Z({ SRX:'0', CQZ:'15' }), '15'); });
+  it('nothing usable → the received text stays visible', () => assert.equal(Z({ SRX_STRING:'ABC' }), 'ABC'));
+});
+
+describe('Cabrillo header — values allowed by the v3 specification', () => {
+  const opts = id => [...src.match(new RegExp(`id="${id}"[^>]*>([\\s\\S]*?)</select>`))[1].matchAll(/value="([^"]*)"/g)].map(m => m[1]);
+  it('CATEGORY-BAND offers every single band', () =>
+    assert.deepEqual(opts('hfCatBand'), ['ALL','160M','80M','40M','20M','15M','10M','6M','4M','2M','222','432','902','1.2G','2.3G','3.4G',
+      '5.7G','10G','24G','47G','75G','122G','134G','241G','Light']));
+  it('CATEGORY-MODE has only valid values, digital is DIGI', () => {
+    assert.deepEqual(opts('hfCatMode').filter(m => !['CW','DIGI','FM','RTTY','SSB','MIXED'].includes(m)), []);
+    assert.ok(opts('hfCatMode').includes('DIGI'));
+  });
+  it('chosen values reach the file', () => {
+    const A = openApp(); A.load(rec('DL1ABC','1200')); A.el('hfCatBand').value = '10G'; A.el('hfCatMode').value = 'DIGI';
+    const txt = A.text(); assert.match(txt, /^CATEGORY-BAND: 10G$/m); assert.match(txt, /^CATEGORY-MODE: DIGI$/m);
   });
 });

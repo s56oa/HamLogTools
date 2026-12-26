@@ -111,7 +111,7 @@ rstS, rstR, cabMode, freqKHz, exchR, exchS, src, fields (all ADIF tags uppercase
 
 **Default RST (`dfltRST`):** `CW`, `DG`, `RY` → `'599'`; all others → `'59'`.
 
-**Exchange extraction priority chain (`extractExchR`):** `CQZONE` (CQ WW SSB/CW/RTTY) · `ITUZ` (IARU HF) · `STATE` (ARRL DX) · `SRX` serial + `GRIDSQUARE`, e.g. `007 JN76AR` (IARU VHF; no official R1 template exists) · `SRX_STRING`/`SRX` (WPX + GENERIC) → `''`.
+**Exchange extraction priority chain (`extractExchR`):** `SRX_STRING` → `SRX` → `CQZ` → `CQZONE`, first that is a zone 1–40 (CQ WW, `cqZoneExch()`) · `ITUZ` (IARU HF) · `STATE` (ARRL DX) · `SRX` serial + `GRIDSQUARE`, e.g. `007 JN76AR` (IARU VHF; no official R1 template exists) · `SRX_STRING`/`SRX` (WPX + GENERIC) → `''`.
 
 **Key invariants:**
 - `exchS=''` on a QSO means use the header-level sent-exchange default; non-empty overrides per-row. Always read it through `sentExch()` — for IARU VHF it adds the QSO's own `STX` serial to the locator.
@@ -122,7 +122,7 @@ rstS, rstR, cabMode, freqKHz, exchR, exchS, src, fields (all ADIF tags uppercase
 - Header panel collapsible (open by default); all standard Cabrillo header fields exposed as inputs.
 - `BAND_KHZ` table maps band strings to kHz centre frequencies for when ADIF has no `FREQ` field.
 
-**Tests:** `adif2cab.test.js` — 269 tests, 37 groups (`modeToCAB` ×5, `dfltRST`, `freqToKHz` ×2, `parseADIF` ×3, `extractExchR` ×9, `formatCabDate`, `buildQSOLine` ×5, `htmlEsc`, `cabModeBadge`, `modeBadge`, `CONTESTS` structure, `I18N`).
+**Tests:** `adif2cab.test.js` — 285 tests, 39 groups (`modeToCAB` ×5, `dfltRST`, `freqToKHz` ×2, `parseADIF` ×3, `extractExchR` ×9, `formatCabDate`, `buildQSOLine` ×5, `htmlEsc`, `cabModeBadge`, `modeBadge`, `CONTESTS` structure, `I18N`).
 
 ---
 
